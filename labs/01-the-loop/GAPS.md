@@ -1,6 +1,6 @@
 # Gaps: what the tracer captures and the page shows, versus what pi does
 
-**Status:** the tracer subscribes to all 18 pi events in `catalog/events.json` plus a `loadout` record (which tools and commands come from pi and which from an extension). It runs twice — first and last in load order — so any difference between the two records is drawn as a separate purple extension layer, and an extension's work is never shown as pi's (see `../case-ponytail`). Streaming updates are counted (as `streamedUpdates` on `message_end`), not logged row by row.
+**Status:** the tracer subscribes to all 19 pi events in `catalog/events.json` plus a `loadout` record (which tools and commands come from pi and which from an extension). It runs twice — first and last in load order — so any difference between the two records is drawn as a separate purple extension layer, and an extension's work is never shown as pi's (see `../case-ponytail`). Streaming updates are counted (as `streamedUpdates` on `message_end`), not logged row by row.
 
 The page now shows `stopReason`, tokens and cost, the system prompt split into `sections`, the full tool schemas, the request settings, the message roles `context` saw next to the ones the provider got, the context → wire payload conversion, and a per-turn loop narration marked *derived*. `labs/answer-keys.test.mjs` asserts these facts against the committed traces.
 
@@ -10,13 +10,12 @@ What remains invisible:
 
 `hasMoreToolCalls`, the follow-up check, and `finishTurn` have no events. The page narrates each `turn_end` decision (`stopReason`, tool results, `continue`) and marks `hasMoreToolCalls` as derived — read off the tool results and `continue`, not logged. The answer key cites pi source (`agent-loop.ts:281,271,311,329`) for what the trace only infers.
 
-## 2. 23 of 41 events are not captured
+## 2. 22 of 41 events are not captured
 
-pi 1.10.0 declares 41 extension events; the tracer records 18. Of the 23 not captured, 7 fired in this run:
+pi 1.10.0 declares 41 extension events; the tracer records 19. Of the 22 not captured, 6 fired in this run:
 
 | Fired, not captured | Count | Notes |
 |---|---|---|
-| `resources_discover` | 1 | Skills and prompts are discovered here. |
 | `message_start` | 5 | Marks each message boundary. |
 | `message_update` | 79 | Streaming deltas; counted, not logged. |
 | `provider_stream_event` | 79 | Transport-level streaming; not captured at all. |
@@ -24,7 +23,7 @@ pi 1.10.0 declares 41 extension events; the tracer records 18. Of the 23 not cap
 | `after_provider_response` | 2 | The HTTP response (status, headers). |
 | `tool_execution_update` | 2 | Mid-tool progress; `tool_execution_start`/`_end` are captured, the update is not. |
 
-The other 16 never fired in this run: `project_trust`, `session_before_switch`, `session_before_fork`, `session_before_compact`, `session_before_tree`, `session_compact`, `session_compact_failed`, `session_tree`, `model_select`, `thinking_level_select`, `user_bash`, `ui_prompt_start`, `ui_prompt_end`, `cache_warming_decision`, `mcp_servers_change`, `session_info_changed`. They belong to later chapters (session tree, compaction) or sit outside this guide's scope.
+`resources_discover` is now captured by the tracer and shown in the `02-discovery` lab; the committed `01-the-loop` trace predates that subscription. The other 15 never fired in this run: `project_trust`, `session_before_switch`, `session_before_fork`, `session_before_compact`, `session_before_tree`, `session_compact`, `session_compact_failed`, `session_tree`, `model_select`, `thinking_level_select`, `user_bash`, `ui_prompt_start`, `ui_prompt_end`, `cache_warming_decision`, `mcp_servers_change`, `session_info_changed`. They belong to later chapters (session tree, compaction) or sit outside this guide's scope.
 
 ## 3. Below the hook layer
 
