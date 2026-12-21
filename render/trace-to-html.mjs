@@ -580,13 +580,16 @@ ${box(300, y2, "Pi settles", ["agent_settled", "session_shutdown"], "settle")}
     gaps.viewErrors && `${gaps.viewErrors} row(s) fell back to raw data because a view failed.`,
   ].filter(Boolean);
   const banner = gaps.noLast ? `<p class="banner">Extension layer unavailable: this trace has no <code>last</code> phase.</p>` : "";
+  const versionWarning = meta.piVersion && meta.piVersion !== SITES.pi
+    ? `<p class="banner version-warning">This trace was recorded with pi <code>${esc(meta.piVersion)}</code>, but this page cites pi <code>${esc(SITES.pi)}</code> source. Cited lines may not match this run.</p>`
+    : "";
   const gapsView = gapItems.length ? `<div class="gaps"><b>Gaps in this rendering</b><ul>${gapItems.map((g) => `<li>${g}</li>`).join("")}</ul></div>` : "";
 
   const inner = `<article class="scenario">
   <header class="scenario-head">
     <h2>${esc(meta.name ?? "One prompt through pi " + SITES.pi)}</h2>
     ${meta.description ? `<p class="desc">${esc(meta.description)}</p>` : ""}
-    ${stats}
+    ${versionWarning ? `${versionWarning}\n    ` : ""}${stats}
     <div class="ext-summary"><b>Extension layer</b>${extSummary}</div>
   </header>
   ${banner}
@@ -755,7 +758,10 @@ if(location.hash){const h=location.hash.slice(1);const id=tabs.map(b=>b.dataset.
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
-const load = (p) => parseTrace(readFileSync(p, "utf8")).records;
+const load = (p) => {
+  const { records, meta } = parseTrace(readFileSync(p, "utf8"));
+  return { records, meta };
+};
 if (isMain()) {
   const args = process.argv.slice(2);
   const gapCount = (g) => (Object.values(g.unmapped).reduce((a, b) => a + b, 0)) + Object.keys(g.noSite).length + g.unpaired.length + g.viewErrors + (g.noLast ? 1 : 0);
@@ -764,7 +770,10 @@ if (isMain()) {
     if (!manifestPath || !outPath) throw new Error("usage: node render/trace-to-html.mjs --explorer <scenarios.json> <out.html>");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     const base = dirname(resolve(manifestPath));
-    const scenarios = manifest.map((s) => ({ ...s, records: load(resolve(base, s.trace)) }));
+    const scenarios = manifest.map((s) => {
+      const { records, meta } = load(resolve(base, s.trace));
+      return { ...s, records, piVersion: meta.piVersion };
+    });
     const { html, gaps } = renderExplorer(scenarios);
     writeFileSync(outPath, html);
     for (const g of gaps) if (gapCount(g.gaps)) console.warn(`${g.id}: gaps: ${gapCount(g.gaps)}`);
@@ -772,8 +781,8 @@ if (isMain()) {
   } else {
     const [inPath, outPath] = args;
     if (!inPath || !outPath) throw new Error("usage: node render/trace-to-html.mjs <trace.jsonl> <out.html>");
-    const records = load(inPath);
-    const { html, gaps, events } = render(records);
+    const { records, meta } = load(inPath);
+    const { html, gaps, events } = render(records, meta);
     writeFileSync(outPath, html);
     if (gapCount(gaps)) console.warn(`gaps: ${gapCount(gaps)}`);
     console.log(`wrote ${outPath} (${events} events)`);

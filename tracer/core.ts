@@ -27,6 +27,7 @@ function stateFor(out: string): State {
     broken: false,
   };
   state.writer = createTraceWriter({
+    piVersion: process.env.PI_TRACE_PI_VERSION,
     append: (line) => {
       if (state.broken) return;
       try {

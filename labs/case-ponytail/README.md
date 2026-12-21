@@ -11,13 +11,10 @@ The trace can't show handlers that only observe. Ponytail also listens to `input
 
 ## Re-run it yourself
 
+From the repository root:
+
 ```sh
-cd labs/01-the-loop/fixture
-rm -f ../../case-ponytail/trace.jsonl
-PI_TRACE=../../case-ponytail/trace.jsonl pi -ne -ns -np --no-session --tools bash \
-  -e ../../../tracer/first.ts \
-  -e "$HOME/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js" \
-  -e ../../../tracer/last.ts \
-  -p "List the files in this directory using bash, then tell me how many there are."
-cd ../../.. && node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/trace.html
+node tracer/record.mjs --scenario case-ponytail
 ```
+
+This rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, tools, and extension path in `labs/scenarios.json`.

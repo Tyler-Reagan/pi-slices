@@ -124,6 +124,24 @@ test("a count mismatch between first and last is reported", () => {
   assert.deepEqual(gaps.unpaired, ["tool_call (1 first, 0 last)", "tool_result (0 first, 1 last)"]);
 });
 
+test("a pi version mismatch shows a banner, matching or missing versions do not", () => {
+  const records = [
+    { phase: "first", seq: 0, t: 0, event: "session_start", data: { reason: "startup" } },
+    { phase: "last", seq: 0, t: 0, event: "session_start", data: { reason: "startup" } },
+  ];
+  const mismatch = render(records, { piVersion: "1.11.0" }).html;
+  assert.match(mismatch, /class="banner version-warning"/);
+  assert.match(mismatch, /1\.11\.0/);
+  assert.match(mismatch, /1\.10\.0/);
+  assert.doesNotMatch(render(records, { piVersion: SITES.pi }).html, /version-warning/);
+  assert.doesNotMatch(render(records).html, /version-warning/);
+  const explorer = renderExplorer([
+    { id: "a", name: "A", records, piVersion: "1.11.0" },
+    { id: "b", name: "B", records },
+  ]).html;
+  assert.equal(explorer.match(/version-warning/g).length, 1);
+});
+
 test("scenario manifest lists real traces and builds an explorer with tabs and panels", () => {
   const manifest = JSON.parse(readFileSync(root("labs/scenarios.json"), "utf8"));
   assert.ok(manifest.length >= 2);

@@ -93,6 +93,7 @@ export function createTraceWriter({
   startedAt = Date.now(),
   threshold = BLOB_THRESHOLD,
   maxString = MAX_STRING,
+  piVersion,
 } = {}) {
   if (typeof append !== "function") throw new TypeError("createTraceWriter needs an append(line) function");
   let headerWritten = false;
@@ -104,7 +105,8 @@ export function createTraceWriter({
   const header = (loadout) => {
     if (headerWritten) return;
     headerWritten = true;
-    emit({ type: "header", v: FORMAT_VERSION, run, cwd, argv, startedAt, ...(loadout === undefined ? {} : { loadout }) });
+    const pi = typeof piVersion === "string" && piVersion.trim() ? piVersion.trim() : undefined;
+    emit({ type: "header", v: FORMAT_VERSION, run, cwd, argv, startedAt, ...(pi ? { piVersion: pi } : {}), ...(loadout === undefined ? {} : { loadout }) });
   };
 
   const keyFor = (event, data) => {

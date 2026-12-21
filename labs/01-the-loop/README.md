@@ -46,13 +46,12 @@ Open [`trace.html`](trace.html) (rendered from [`trace.jsonl`](trace.jsonl)).
 
 The run costs one small two-request model call. It checks the answer key against the real harness, and it catches drift when pi moves past 1.10.0.
 
+From the repository root:
+
 ```sh
-cd labs/01-the-loop/fixture
-rm -f ../trace.jsonl
-PI_TRACE=../trace.jsonl pi -ne -ns -np --no-session --tools bash \
-  -e ../../../tracer/first.ts -e ../../../tracer/last.ts \
-  -p "List the files in this directory using bash, then tell me how many there are."
-cd ../../.. && node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trace.html
+node tracer/record.mjs --scenario 01-the-loop
 ```
+
+This rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, and tools in `labs/scenarios.json`.
 
 `-ne -ns -np` turn off your installed extensions, skills, and prompt templates, so this is vanilla pi plus the tracer. To see an extension's effect, load it between `first.ts` and `last.ts`, as in [`../case-ponytail`](../case-ponytail). The committed trace used `deepseek-flash`, and payload shape depends on the provider. Anthropic's format, for example, puts the system prompt outside `messages`.

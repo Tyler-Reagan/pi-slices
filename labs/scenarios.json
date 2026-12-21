@@ -3,13 +3,25 @@
     "id": "01-the-loop",
     "name": "Vanilla pi · the loop",
     "description": "One prompt, one bash call, two model requests. Start here to see the whole harness map with no extension changes.",
-    "trace": "01-the-loop/trace.jsonl"
+    "trace": "01-the-loop/trace.jsonl",
+    "record": {
+      "cwd": "01-the-loop/fixture",
+      "tools": "bash",
+      "prompt": "List the files in this directory using bash, then tell me how many there are.",
+      "extensions": []
+    }
   },
   {
     "id": "case-ponytail",
     "name": "Extension · ponytail",
     "description": "Same prompt and fixture as lab 1, with the ponytail extension loaded. See exactly what it adds to the system prompt and tool loadout.",
     "extensions": ["ponytail"],
-    "trace": "case-ponytail/trace.jsonl"
+    "trace": "case-ponytail/trace.jsonl",
+    "record": {
+      "cwd": "01-the-loop/fixture",
+      "tools": "bash",
+      "prompt": "List the files in this directory using bash, then tell me how many there are.",
+      "extensions": ["~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js"]
+    }
   }
 ]

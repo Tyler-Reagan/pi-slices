@@ -38,22 +38,17 @@ node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trac
 node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/trace.html
 ```
 
-To record the two lab traces again, run from the shared fixture so the prompt sees `a.txt` and `b.txt`:
+To record the lab traces again from the repository root:
 
 ```sh
-cd labs/01-the-loop/fixture
+# both scenarios: trace.jsonl, trace.html, and labs/index.html
+node tracer/record.mjs --scenario all
 
-# Vanilla pi
-node ../../../tracer/record.mjs ../trace.jsonl \
-  "List the files in this directory using bash, then tell me how many there are." \
-  --html ../trace.html
-
-# Ponytail
-node ../../../tracer/record.mjs ../../case-ponytail/trace.jsonl \
-  "List the files in this directory using bash, then tell me how many there are." \
-  --ext "$HOME/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js" \
-  --html ../../case-ponytail/trace.html
+# or just one scenario
+node tracer/record.mjs --scenario 01-the-loop
 ```
+
+Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, and extension paths under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
 
 Requires `pi` on your `PATH` and an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
 
