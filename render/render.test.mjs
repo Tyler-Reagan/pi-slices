@@ -72,6 +72,18 @@ test("a descriptor naming a view that doesn't exist is caught", () => {
   } finally { delete DESCRIPTORS.agent_start.view; }
 });
 
+test("an extension rewriting a message or asking to continue shows a layer", () => {
+  const msg = (text) => ({ message: { role: "assistant", content: [{ type: "text", text }] }, streamedUpdates: 0 });
+  const settle = (c) => ({ outcome: "completed", entries: [], continue: c });
+  const { html } = render([
+    { phase: "first", seq: 0, t: 0, event: "message_end", data: msg("secret 123") },
+    { phase: "last", seq: 0, t: 0, event: "message_end", data: msg("[redacted]") },
+    { phase: "first", seq: 1, t: 1, event: "agent_before_settle", data: settle(false) },
+    { phase: "last", seq: 1, t: 1, event: "agent_before_settle", data: settle(true) },
+  ]);
+  assert.equal(html.match(/class="ext-layer"/g).length, 2);
+});
+
 test("a count mismatch between first and last is reported", () => {
   const { gaps } = render([
     { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },

@@ -5,7 +5,7 @@
   "before_agent_start": { "group": "session", "view": "system_prompt", "compare": ["systemPrompt", "systemPromptOptions.sections"] },
   "agent_start": { "group": "loop" },
   "turn_start": { "group": "turn", "summary": ["turnIndex"] },
-  "message_end": { "group": "message", "view": "message" },
+  "message_end": { "group": "message", "view": "message", "compare": ["message"] },
   "context": { "group": "context", "view": "messages", "compare": ["messages"] },
   "context_with_system": { "group": "context", "view": "messages", "compare": ["messages"] },
   "before_provider_request": { "group": "request", "view": "payload", "compare": ["payload"], "open": true },
@@ -13,9 +13,9 @@
   "tool_call": { "group": "tool", "summary": ["toolName", "input"], "compare": ["input"] },
   "tool_result": { "group": "tool", "summary": ["toolName", "isError"], "compare": ["content", "isError"] },
   "tool_execution_end": { "group": "tool", "summary": ["toolName", "isError"] },
-  "turn_end": { "group": "turn", "summary": ["toolResults.length"] },
+  "turn_end": { "group": "turn", "summary": ["toolResults.length"], "compare": ["entries", "continue"] },
   "agent_end": { "group": "loop", "summary": ["messages.length"] },
-  "agent_before_settle": { "group": "loop", "summary": ["outcome", "continue"] },
+  "agent_before_settle": { "group": "loop", "summary": ["outcome", "continue"], "compare": ["entries", "continue"] },
   "agent_settled": { "group": "loop", "summary": ["aborted"] },
   "session_shutdown": { "group": "session", "summary": ["reason"] }
 }
