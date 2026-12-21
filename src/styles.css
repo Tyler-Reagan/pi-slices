@@ -138,10 +138,25 @@ a:focus-visible,
   z-index: 5;
 }
 
-.overlay--map {
+.overlay--left {
   top: 5.1rem;
   left: 1rem;
-  width: min(14.5rem, 34vw);
+  bottom: 4.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: min(26rem, 23vw);
+  pointer-events: none;
+}
+
+.overlay--left > * {
+  pointer-events: auto;
+}
+
+.overlay--map {
+  flex: 0 0 auto;
+  width: clamp(10.5rem, 22vw, 14.5rem);
   max-height: calc(100vh - 11rem);
   overflow-y: auto;
 }
@@ -154,10 +169,9 @@ a:focus-visible,
 }
 
 .overlay--xray {
-  top: 5.1rem;
-  right: 1rem;
-  width: min(28rem, 42vw);
-  max-height: calc(100vh - 8rem);
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   overflow-y: auto;
 }
 
@@ -471,7 +485,14 @@ a:focus-visible,
     max-width: 12rem;
   }
 
+  .overlay--left {
+    position: static;
+    width: auto;
+  }
+
   .overlay--map {
+    position: absolute;
+    z-index: 5;
     top: 4.8rem;
     left: 0.5rem;
     width: 10.5rem;
@@ -479,6 +500,9 @@ a:focus-visible,
   }
 
   .overlay--xray {
+    position: absolute;
+    z-index: 5;
+    flex: none;
     top: auto;
     right: 0.5rem;
     bottom: 7rem;

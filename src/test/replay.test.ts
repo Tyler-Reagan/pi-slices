@@ -47,6 +47,7 @@ describe("scripted replay", () => {
     const next = advanceReplay(initial);
     expect(initial.step).toBe(0);
     expect(initial.packet).toBeNull();
+    expect(initial.rep).toBeNull();
     expect(next.step).toBe(1);
   });
 

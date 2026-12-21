@@ -130,9 +130,18 @@ function useOneShotProgress(
 ): number {
   const [progress, setProgress] = useState(0);
   const [progressKey, setProgressKey] = useState<string | number | null>(null);
+  const finishedKeyRef = useRef<string | number | null>(null);
 
   useEffect(() => {
-    if (key === null || reducedMotion) {
+    if (key === null) {
+      finishedKeyRef.current = null;
+      setProgressKey(key);
+      setProgress(1);
+      return;
+    }
+
+    if (reducedMotion || finishedKeyRef.current === key) {
+      finishedKeyRef.current = key;
       setProgressKey(key);
       setProgress(1);
       return;
@@ -149,6 +158,8 @@ function useOneShotProgress(
       setProgress(eased);
       if (elapsed < 1) {
         frame = requestAnimationFrame(tick);
+      } else {
+        finishedKeyRef.current = key;
       }
     }
 

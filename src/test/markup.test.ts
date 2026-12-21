@@ -36,6 +36,9 @@ describe("ObjectList", () => {
     expect(buttons.map((match) => visibleText(match[2]))).toEqual(
       WORLD_OBJECTS.map((object) => object.label),
     );
+    expect(buttons.map((match) => match[1].match(/data-object-id="([^"]+)"/)?.[1])).toEqual(
+      WORLD_OBJECTS.map((object) => object.id),
+    );
     expect(buttons[1][1]).toContain('aria-pressed="true"');
     expect(buttons[0][1]).toContain('aria-pressed="false"');
   });
@@ -69,6 +72,8 @@ describe("XRayPanel", () => {
           .find((line) => line.length > 12);
         expect(excerptLine).toBeDefined();
         expect(text).toContain(excerptLine!);
+        const firstLine = getExcerpt(source.file, source.start, source.end).split("\n")[0];
+        expect(text).toContain(`${String(source.start).padStart(4, " ")}  ${firstLine}`);
       }
 
       const dataMatch = html.match(

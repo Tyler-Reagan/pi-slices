@@ -126,6 +126,18 @@ describe("getObjectData", () => {
       JSON.stringify(WORKSHOP_OUTPUT),
     );
 
+    const step5 = stateAt(5);
+    const booth5 = getObjectData(step5, "rep-booth") as {
+      rep: { id: string; packetNumber: number };
+      modelRequest: { repId: string; messages: unknown[] } | null;
+    };
+    expect(booth5.rep).toEqual({ id: "Rep #2", packetNumber: 2 });
+    expect(booth5.modelRequest).not.toBeNull();
+    expect(booth5.modelRequest!.repId).toBe("Rep #2");
+    expect(JSON.stringify(booth5.modelRequest)).not.toContain(
+      "The folder contains README.md, notes/, and ticket-1042.md.",
+    );
+
     const step6 = stateAt(6);
     expect(getObjectData(step6, "rep-booth")).toEqual({
       rep: null,

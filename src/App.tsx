@@ -37,6 +37,20 @@ export default function App() {
   const [replay, setReplay] = useState<ReplayState>(() => createReplayState());
   const [running, setRunning] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const lastSelectedRef = useRef<DeskObjectId | null>(null);
+
+  useEffect(() => {
+    if (selectedId !== null) {
+      lastSelectedRef.current = selectedId;
+      return;
+    }
+    const previous = lastSelectedRef.current;
+    if (previous === null) return;
+    lastSelectedRef.current = null;
+    document
+      .querySelector<HTMLButtonElement>(`[data-object-id="${previous}"]`)
+      ?.focus();
+  }, [selectedId]);
 
   useEffect(() => {
     if (!running) return;
@@ -121,12 +135,24 @@ export default function App() {
           onSelect={handleSelect}
         />
 
-        <div className="overlay overlay--map">
-          <ObjectList
-            objects={WORLD_OBJECTS}
-            selectedId={selectedId}
-            onSelect={handleSelect}
-          />
+        <div className="overlay overlay--left">
+          <div className="overlay--map">
+            <ObjectList
+              objects={WORLD_OBJECTS}
+              selectedId={selectedId}
+              onSelect={handleSelect}
+            />
+          </div>
+
+          {selectedObject ? (
+            <div className="overlay--xray">
+              <XRayPanel
+                object={selectedObject}
+                data={getObjectData(replay, selectedObject.id)}
+                onClose={handleClose}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div className="overlay overlay--controls">
@@ -138,15 +164,6 @@ export default function App() {
           />
         </div>
 
-        {selectedObject ? (
-          <div className="overlay overlay--xray">
-            <XRayPanel
-              object={selectedObject}
-              data={getObjectData(replay, selectedObject.id)}
-              onClose={handleClose}
-            />
-          </div>
-        ) : null}
       </section>
 
       <p role="status" aria-live="polite" className="replay-status">

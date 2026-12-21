@@ -15,6 +15,7 @@ export function ObjectList({ objects, selectedId, onSelect }: ObjectListProps) {
           <li key={object.id}>
             <button
               type="button"
+              data-object-id={object.id}
               aria-pressed={selectedId === object.id}
               onClick={() => onSelect(object.id)}
             >
