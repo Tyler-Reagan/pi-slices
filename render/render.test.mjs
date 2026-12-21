@@ -42,6 +42,15 @@ for (const lab of ["01-the-loop", "case-ponytail"]) {
   });
 }
 
+test("committed case-guard shows the blocked rm and the rewritten ls result", () => {
+  const { html, gaps } = render(load("labs/case-guard/trace.jsonl"));
+  assert.equal(gaps.unpaired.length, 1);
+  assert.match(gaps.unpaired[0], /^tool_call \S+ \(1 first, 0 last\)$/);
+  assert.deepEqual({ ...gaps, unpaired: [] }, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
+  assert.equal(html.match(/an extension stopped it here/g).length, 1);
+  assert.match(html, /<code>\.content\.1: added<\/code>/);
+});
+
 test("ponytail's system prompt section shows as an extension layer", () => {
   const { html } = render(load("labs/case-ponytail/trace.jsonl"));
   assert.match(html, /Added system prompt section\(s\): <code>ponytail<\/code>/);
