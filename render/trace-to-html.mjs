@@ -49,18 +49,21 @@ export function render(records) {
   if (!first.length) throw new Error("trace has no 'first' phase records");
   const gaps = { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: !last.length };
 
-  // Pair the nth "first" event with the nth "last" event of the same key. Tool events key on toolCallId too,
-  // because an extension that blocks a call stops pi before the last tracer sees it.
+  // Both tracers log one emit back to back, so each "last" record pairs with the latest unpaired "first"
+  // record of the same key, in file order. A first record left without a partner is one an extension
+  // stopped (handled input, blocked tool call). Tool events key on toolCallId too, since calls can run in parallel.
   const keyOf = (e) => e.data?.toolCallId ? `${e.event} ${e.data.toolCallId}` : e.event;
   const count = (list) => list.reduce((m, e) => (m[keyOf(e)] = (m[keyOf(e)] ?? 0) + 1, m), {});
   const firstN = count(first), lastN = count(last);
   if (last.length) for (const k of new Set([...Object.keys(firstN), ...Object.keys(lastN)])) {
     if (DESCRIPTORS[k]?.origin !== "tracer" && firstN[k] !== lastN[k]) gaps.unpaired.push(`${k} (${firstN[k] ?? 0} first, ${lastN[k] ?? 0} last)`);
   }
-  const lastByKey = {};
-  for (const e of last) (lastByKey[keyOf(e)] ??= []).push(e);
-  const seen = {};
-  const pairOf = (e) => { const k = keyOf(e); return lastByKey[k]?.[(seen[k] = (seen[k] ?? -1) + 1)]; };
+  const pairs = new Map(), open = {};
+  for (const e of records) {
+    if (e.phase === "first") (open[keyOf(e)] ??= []).push(e);
+    else if (e.phase === "last") { const f = open[keyOf(e)]?.pop(); if (f) pairs.set(f, e); }
+  }
+  const pairOf = (e) => pairs.get(e);
 
   const loadout = first.find((e) => e.event === "loadout")?.data ?? {};
   const tools = loadout.tools ?? [], commands = loadout.commands ?? [];

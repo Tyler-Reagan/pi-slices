@@ -92,6 +92,16 @@ test("a blocked tool call doesn't borrow the next call's last record", () => {
   assert.deepEqual(gaps.unpaired, ["tool_call a (1 first, 0 last)"]);
 });
 
+test("a handled input doesn't borrow the next prompt's last record", () => {
+  const input = (phase, seq, text) => ({ phase, seq, t: seq, event: "input", data: { text } });
+  const { html } = render([input("first", 0, "!status"), input("first", 1, "hello"), input("last", 0, "hello")]);
+  assert.equal(html.match(/class="ext-layer"/g).length, 1);
+  // The "stopped" layer follows the !status row, before the hello row.
+  const beforeLayer = html.split("an extension stopped it here")[0];
+  assert.match(beforeLayer, /!status/);
+  assert.doesNotMatch(beforeLayer, /hello/);
+});
+
 test("a count mismatch between first and last is reported", () => {
   const { gaps } = render([
     { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },
