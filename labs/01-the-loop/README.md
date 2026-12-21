@@ -27,7 +27,7 @@ Open [`trace.html`](trace.html) (rendered from [`trace.jsonl`](trace.jsonl)).
 
 1. **Two.** One per turn. A turn is one model request plus the tools it asked for (`agent-loop.ts:251`).
 2. **`system, user, assistant, tool`.** Request 2 is request 1 unchanged, plus two messages:
-   - the assistant message holding the `bash` tool call (pushed at `agent-loop.ts:474`, emitted at `:477`)
+   - the assistant message holding the `bash` tool call (put in the context at `agent-loop.ts:457`/`:459`, emitted at `:464`)
    - the tool result (pushed at `agent-loop.ts:284`)
 
    The model keeps no state between calls. Pi resends the whole history every turn.

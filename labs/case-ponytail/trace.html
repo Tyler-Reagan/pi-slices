@@ -530,16 +530,16 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 </details>
 <details class="ev g-message" >
   <summary><span class="seq">+1254ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>assistant</b> → bash({&quot;command&quot;:&quot;ls -A&quot;,&quot;timeout&quot;:null}) <span class="meta">stopReason=toolUse · 1636 tokens (1408 cached) · $0.000127 · 18 streamed updates</span></span></summary>
-  <p class="why">The model's reply is complete and pushed onto the context — <code>agent-loop.ts:477</code></p>
-  <pre class="src"><span class="">  473  	} else {</span>
-<span class="">  474  		context.messages.push(finalMessage);</span>
-<span class="">  475  		await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
-<span class="">  476  	}</span>
-<span class="hit">  477  	await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
-<span class="">  478  	return finalMessage;</span>
-<span class="">  479  }</span>
-<span class="">  480  </span>
-<span class="">  481  /**</span></pre>
+  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
+  <pre class="src"><span class="">  460  				}</span>
+<span class="">  461  				if (!addedPartial) {</span>
+<span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
+<span class="">  463  				}</span>
+<span class="hit">  464  				await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
+<span class="">  465  				return finalMessage;</span>
+<span class="">  466  			}</span>
+<span class="">  467  		}</span>
+<span class="">  468  	}</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
@@ -1736,16 +1736,16 @@ b.txt
   <summary><span class="seq">+2611ms</span><span class="turn">turn 2</span><code>message_end</code><span class="sum"><b>assistant</b> [thinking] Count: 2 files. Mention skipped checking dotfiles? No, -A includes them. Just answer. Files: `a.txt`, `b.txt` — 2 total.
 
 Skipped… <span class="meta">stopReason=stop · 1710 tokens (1408 cached) · $0.000149 · 59 streamed updates</span></span></summary>
-  <p class="why">The model's reply is complete and pushed onto the context — <code>agent-loop.ts:477</code></p>
-  <pre class="src"><span class="">  473  	} else {</span>
-<span class="">  474  		context.messages.push(finalMessage);</span>
-<span class="">  475  		await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
-<span class="">  476  	}</span>
-<span class="hit">  477  	await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
-<span class="">  478  	return finalMessage;</span>
-<span class="">  479  }</span>
-<span class="">  480  </span>
-<span class="">  481  /**</span></pre>
+  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
+  <pre class="src"><span class="">  460  				}</span>
+<span class="">  461  				if (!addedPartial) {</span>
+<span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
+<span class="">  463  				}</span>
+<span class="hit">  464  				await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
+<span class="">  465  				return finalMessage;</span>
+<span class="">  466  			}</span>
+<span class="">  467  		}</span>
+<span class="">  468  	}</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,

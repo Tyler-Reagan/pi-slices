@@ -485,16 +485,16 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 </details>
 <details class="ev g-message" >
   <summary><span class="seq">+923ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>assistant</b> → bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null}) <span class="meta">stopReason=toolUse · 976 tokens (768 cached) · $0.000117 · 18 streamed updates</span></span></summary>
-  <p class="why">The model's reply is complete and pushed onto the context — <code>agent-loop.ts:477</code></p>
-  <pre class="src"><span class="">  473  	} else {</span>
-<span class="">  474  		context.messages.push(finalMessage);</span>
-<span class="">  475  		await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
-<span class="">  476  	}</span>
-<span class="hit">  477  	await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
-<span class="">  478  	return finalMessage;</span>
-<span class="">  479  }</span>
-<span class="">  480  </span>
-<span class="">  481  /**</span></pre>
+  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
+  <pre class="src"><span class="">  460  				}</span>
+<span class="">  461  				if (!addedPartial) {</span>
+<span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
+<span class="">  463  				}</span>
+<span class="hit">  464  				await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
+<span class="">  465  				return finalMessage;</span>
+<span class="">  466  			}</span>
+<span class="">  467  		}</span>
+<span class="">  468  	}</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
@@ -1646,16 +1646,16 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 </details>
 <details class="ev g-message" >
   <summary><span class="seq">+2272ms</span><span class="turn">turn 2</span><code>message_end</code><span class="sum"><b>assistant</b> [thinking] Two files (excluding . and ..). Hide quote, quote the paths. `/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture` con… <span class="meta">stopReason=stop · 1162 tokens (896 cached) · $0.000145 · 69 streamed updates</span></span></summary>
-  <p class="why">The model's reply is complete and pushed onto the context — <code>agent-loop.ts:477</code></p>
-  <pre class="src"><span class="">  473  	} else {</span>
-<span class="">  474  		context.messages.push(finalMessage);</span>
-<span class="">  475  		await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
-<span class="">  476  	}</span>
-<span class="hit">  477  	await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
-<span class="">  478  	return finalMessage;</span>
-<span class="">  479  }</span>
-<span class="">  480  </span>
-<span class="">  481  /**</span></pre>
+  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
+  <pre class="src"><span class="">  460  				}</span>
+<span class="">  461  				if (!addedPartial) {</span>
+<span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
+<span class="">  463  				}</span>
+<span class="hit">  464  				await emit({ type: &quot;message_end&quot;, message: finalMessage });</span>
+<span class="">  465  				return finalMessage;</span>
+<span class="">  466  			}</span>
+<span class="">  467  		}</span>
+<span class="">  468  	}</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,

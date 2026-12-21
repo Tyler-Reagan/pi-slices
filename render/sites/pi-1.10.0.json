@@ -11,7 +11,7 @@
       { "file": "agent-loop.ts", "line": 216, "why": "A later turn starts: the loop came back because there were tool results" }
     ],
     "message_end": [
-      { "when": { "data.message.role": "assistant" }, "file": "agent-loop.ts", "line": 477, "why": "The model's reply is complete and pushed onto the context" },
+      { "when": { "data.message.role": "assistant" }, "file": "agent-loop.ts", "line": 464, "why": "The streamed reply is complete and already in the context (line 477 is the non-streamed fallback)" },
       { "when": { "data.message.role": "toolResult" }, "file": "agent-loop.ts", "line": 951, "why": "A tool result message is created and added to the context" },
       { "file": "agent-loop.ts", "line": 130, "why": "The prompt messages (system + user) are added to the context" }
     ],

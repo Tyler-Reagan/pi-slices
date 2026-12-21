@@ -246,7 +246,8 @@ The tracer can't see handlers that only observe, or state an extension keeps to 
   return { html, gaps, events: first.length };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
+if (isMain()) {
   const [, , inPath, outPath] = process.argv;
   if (!inPath || !outPath) throw new Error("usage: node render/trace-to-html.mjs <trace.jsonl> <out.html>");
   const records = readFileSync(inPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
