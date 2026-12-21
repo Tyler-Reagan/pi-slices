@@ -1,0 +1,104 @@
+{
+  "version": "1.10.0",
+  "license": "MIT",
+  "repository": "git+https://github.com/earendil-works/pi.git",
+  "packages": [
+    {
+      "name": "@earendil-works/pi-agent-core",
+      "version": "1.10.0",
+      "directory": "pi-agent-core"
+    },
+    {
+      "name": "@earendil-works/pi-ai",
+      "version": "1.10.0",
+      "directory": "pi-ai"
+    },
+    {
+      "name": "@earendil-works/pi-coding-agent",
+      "version": "1.10.0",
+      "directory": "pi-coding-agent"
+    }
+  ],
+  "sourceMapOrigin": "npm package dist/*.js.map sourcesContent",
+  "extractedAt": "2026-12-20",
+  "files": [
+    {
+      "path": "pi-agent-core/package.json",
+      "package": "@earendil-works/pi-agent-core",
+      "sourceMap": null,
+      "lineCount": 50
+    },
+    {
+      "path": "pi-coding-agent/package.json",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": null,
+      "lineCount": 98
+    },
+    {
+      "path": "pi-agent-core/src/agent.ts",
+      "package": "@earendil-works/pi-agent-core",
+      "sourceMap": "pi-agent-core/dist/agent.js.map",
+      "lineCount": 623
+    },
+    {
+      "path": "pi-agent-core/src/agent-loop.ts",
+      "package": "@earendil-works/pi-agent-core",
+      "sourceMap": "pi-agent-core/dist/agent-loop.js.map",
+      "lineCount": 952
+    },
+    {
+      "path": "pi-agent-core/src/types.ts",
+      "package": "@earendil-works/pi-agent-core",
+      "sourceMap": "pi-agent-core/dist/types.js.map",
+      "lineCount": 551
+    },
+    {
+      "path": "pi-ai/src/utils/transcript.ts",
+      "package": "@earendil-works/pi-ai",
+      "sourceMap": "pi-ai/dist/utils/transcript.js.map",
+      "lineCount": 263
+    },
+    {
+      "path": "pi-coding-agent/src/core/agent-session.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/agent-session.js.map",
+      "lineCount": 4640
+    },
+    {
+      "path": "pi-coding-agent/src/core/extensions/types.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/extensions/types.js.map",
+      "lineCount": 2364
+    },
+    {
+      "path": "pi-coding-agent/src/core/messages.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/messages.js.map",
+      "lineCount": 205
+    },
+    {
+      "path": "pi-coding-agent/src/core/skills.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/skills.js.map",
+      "lineCount": 511
+    },
+    {
+      "path": "pi-coding-agent/src/core/system-prompt.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/system-prompt.js.map",
+      "lineCount": 249
+    },
+    {
+      "path": "pi-coding-agent/src/core/tools/bash.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/tools/bash.js.map",
+      "lineCount": 503
+    },
+    {
+      "path": "pi-coding-agent/src/core/tools/read.ts",
+      "package": "@earendil-works/pi-coding-agent",
+      "sourceMap": "pi-coding-agent/dist/core/tools/read.js.map",
+      "lineCount": 363
+    }
+  ]
+}
