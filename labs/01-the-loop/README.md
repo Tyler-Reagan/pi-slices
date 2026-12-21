@@ -54,14 +54,12 @@ The tracer subscribes to 18 pi events plus a `loadout` record. Everything else i
 
 ## Re-run it yourself
 
-The run costs one small two-request model call. It checks the answer key against the real harness, and it catches drift when pi moves past 1.10.0.
-
 From the repository root:
 
 ```sh
 node tracer/record.mjs --scenario 01-the-loop
 ```
 
-This rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, and tools in `labs/scenarios.json`.
+This replays offline by default: model replies come from `replay.json`, so the run is deterministic, needs no model call or network, and still exercises the real pi loop and tracer. It rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` from the prompt, fixture directory, tools, and `replay.json` in `labs/scenarios.json`. To record against the model instead — the answer changes between runs — pass `--live`.
 
 `-ne -ns -np` turn off your installed extensions, skills, and prompt templates, so this is vanilla pi plus the tracer. To see an extension's effect, load it between `first.ts` and `last.ts`, as in [`../case-ponytail`](../case-ponytail). The committed trace used `deepseek-flash`, and payload shape depends on the provider. Anthropic's format, for example, puts the system prompt outside `messages`.

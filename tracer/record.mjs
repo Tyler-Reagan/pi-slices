@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 const tracerDir = dirname(fileURLToPath(import.meta.url));
 const renderScript = join(tracerDir, "../render/trace-to-html.mjs");
 const DEFAULT_MANIFEST = join(tracerDir, "../labs/scenarios.json");
-const USAGE = "usage: node tracer/record.mjs --scenario <id|all> [--manifest <path>] [--ext <path>]... [--tools bash] [--pi pi] [-- <extra pi args>]\n" +
-  "       node tracer/record.mjs <trace.jsonl> \"<prompt>\" [--ext <path>]... [--html <page.html>] [--tools bash] [-- <extra pi args>]\n" +
+const USAGE = "usage: node tracer/record.mjs --scenario <id|all> [--manifest <path>] [--ext <path>]... [--tools bash] [--pi pi] [--live] [--replay <fixture.json>] [-- <extra pi args>]\n" +
+  "       node tracer/record.mjs <trace.jsonl> \"<prompt>\" [--ext <path>]... [--html <page.html>] [--tools bash] [--live] [--replay <fixture.json>] [-- <extra pi args>]\n" +
   "       node tracer/record.mjs --new-lab <id> --prompt \"<text>\" [--manifest <path>] [--fixture <dir>] [--ext <path>]... [--tools bash] [--pi pi]";
 
 const expandHome = (p) => p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
@@ -42,10 +42,13 @@ export function parseArgs(argv) {
     else if (a === "--prompt") opts.prompt = valueFor(a, argv[++i]);
     else if (a === "--fixture") opts.fixture = valueFor(a, argv[++i]);
     else if (a === "--manifest") opts.manifest = valueFor(a, argv[++i]);
+    else if (a === "--live") opts.live = true;
+    else if (a === "--replay") opts.replay = valueFor(a, argv[++i]);
     else if (a === "--") { opts.extra = argv.slice(i + 1); break; }
     else positional.push(a);
   }
   if (opts.help) return opts;
+  if (opts.live && opts.replay !== undefined) throw new Error("--live and --replay cannot be used together");
   if (opts.newLab === undefined) {
     if (opts.prompt !== undefined) throw new Error("--prompt requires --new-lab");
     if (opts.fixture !== undefined) throw new Error("--fixture requires --new-lab");
@@ -55,6 +58,8 @@ export function parseArgs(argv) {
     if (opts.scenario !== undefined) throw new Error("--new-lab cannot be used with --scenario");
     if (positional.length) throw new Error(`unexpected argument: ${positional[0]}`);
     if (opts.html !== undefined) throw new Error("--html cannot be used with --new-lab");
+    if (opts.live) throw new Error("--live cannot be used with --new-lab");
+    if (opts.replay !== undefined) throw new Error("--replay cannot be used with --new-lab");
     if (opts.prompt === undefined) throw new Error("--new-lab requires --prompt");
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(opts.newLab)) throw new Error(`invalid lab id: ${opts.newLab}`);
     opts.manifest ??= DEFAULT_MANIFEST;
@@ -90,6 +95,9 @@ export function resolveScenario(manifest, id, manifestDir) {
   if (rec.discovery !== undefined && typeof rec.discovery !== "boolean") {
     throw new Error(`scenario ${id} has non-boolean record.discovery`);
   }
+  if (rec.replay !== undefined && (typeof rec.replay !== "string" || !rec.replay)) {
+    throw new Error(`scenario ${id} has invalid record.replay`);
+  }
   return {
     id,
     prompt: rec.prompt,
@@ -99,19 +107,45 @@ export function resolveScenario(manifest, id, manifestDir) {
     extensions: exts.map((e) => resolve(base, expandHome(e))),
     trace,
     html: trace.endsWith(".jsonl") ? `${trace.slice(0, -6)}.html` : `${trace}.html`,
+    replay: rec.replay ? resolve(base, rec.replay) : undefined,
     raw,
   };
 }
 
-export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", pi = "pi", dir = tracerDir, discovery = false }) {
+export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", pi = "pi", dir = tracerDir, discovery = false, replay }) {
   const args = discovery ? ["-ne", "-a", "--no-session"] : ["-ne", "-ns", "-np", "-nc", "--no-session"];
   if (tools) args.push("--tools", tools);
   args.push("-e", join(dir, "first.ts"));
+  if (replay) args.push("-e", join(dir, "replay.ts"));
   for (const ext of extensions) args.push("-e", resolve(ext));
   args.push("-e", join(dir, "last.ts"));
   if (extra.length) args.push(...extra);
   else args.push("-p", prompt);
-  return { cmd: pi, args, env: { PI_TRACE: resolve(outPath) } };
+  if (replay) args.push("--offline", "--model", `${replay.provider}/${replay.model}`);
+  const env = { PI_TRACE: resolve(outPath) };
+  if (replay) env.PI_REPLAY = replay.path;
+  return { cmd: pi, args, env };
+}
+
+export function readReplayFixture(replayPath) {
+  let text;
+  try {
+    text = readFileSync(replayPath, "utf8");
+  } catch (err) {
+    throw fail(`cannot read replay fixture ${replayPath}: ${err.message}`, 1);
+  }
+  let fixture;
+  try {
+    fixture = JSON.parse(text);
+  } catch (err) {
+    throw fail(`cannot parse replay fixture ${replayPath}: ${err.message}`, 1);
+  }
+  if (!fixture || typeof fixture !== "object" || Array.isArray(fixture)) throw fail(`replay fixture ${replayPath} is not an object`, 1);
+  if (typeof fixture.provider !== "string" || !fixture.provider) throw fail(`replay fixture ${replayPath} is missing provider`, 1);
+  if (typeof fixture.model !== "string" || !fixture.model) throw fail(`replay fixture ${replayPath} is missing model`, 1);
+  if (typeof fixture.api !== "string" || !fixture.api) throw fail(`replay fixture ${replayPath} is missing api`, 1);
+  if (!Array.isArray(fixture.turns) || !fixture.turns.length) throw fail(`replay fixture ${replayPath} has no turns`, 1);
+  return { path: resolve(replayPath), provider: fixture.provider, model: fixture.model, api: fixture.api };
 }
 
 const SITES_PATH = join(tracerDir, "../render/sites/pi-1.10.0.json");
@@ -126,9 +160,9 @@ function piVersionOf(cmd) {
   return version || undefined;
 }
 
-function recordRun(opts, outPath, prompt, extensions, cwd) {
+function recordRun(opts, outPath, prompt, extensions, cwd, replay) {
   mkdirSync(dirname(outPath), { recursive: true });
-  const command = buildCommand({ ...opts, outPath, prompt, extensions });
+  const command = buildCommand({ ...opts, outPath, prompt, extensions, replay });
   const version = piVersionOf(command.cmd);
   if (version) command.env.PI_TRACE_PI_VERSION = version;
   const cited = citedVersion();
@@ -256,7 +290,9 @@ function main() {
     try {
       for (const sc of scenarios) {
         const tools = opts.tools !== undefined ? opts.tools : sc.tools;
-        recordRun({ ...opts, tools, discovery: sc.discovery }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd);
+        const replayPath = opts.live ? undefined : (opts.replay !== undefined ? resolve(opts.replay) : sc.replay);
+        const replay = replayPath ? readReplayFixture(replayPath) : undefined;
+        recordRun({ ...opts, tools, discovery: sc.discovery }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd, replay);
         renderPage(sc.trace, sc.html);
       }
       const explorer = join(dirname(manifestPath), "index.html");
@@ -269,7 +305,8 @@ function main() {
   }
   const outPath = resolve(opts.outPath);
   try {
-    recordRun(opts, outPath, opts.prompt, opts.extensions);
+    const replay = opts.live ? undefined : (opts.replay !== undefined ? readReplayFixture(resolve(opts.replay)) : undefined);
+    recordRun(opts, outPath, opts.prompt, opts.extensions, undefined, replay);
     if (opts.html) renderPage(outPath, resolve(opts.html));
   } catch (err) {
     exitOnFailure(err);

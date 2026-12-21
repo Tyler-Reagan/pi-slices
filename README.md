@@ -40,7 +40,7 @@ node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/
 node render/trace-to-html.mjs labs/02-discovery/trace.jsonl labs/02-discovery/trace.html
 ```
 
-To record the lab traces again from the repository root:
+To regenerate the lab traces from the repository root:
 
 ```sh
 # both scenarios: trace.jsonl, trace.html, and labs/index.html
@@ -50,9 +50,11 @@ node tracer/record.mjs --scenario all
 node tracer/record.mjs --scenario 01-the-loop
 ```
 
-Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, extension paths, and optional `record.discovery` flag under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
+Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, extension paths, optional `record.discovery` flag, and a `record.replay` fixture path under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
 
-Requires `pi` on your `PATH` and an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np -nc --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
+By default a scenario **replays offline**: model replies come from the committed `replay.json` fixture, so the run is deterministic and needs no model authentication or network. Pass `--live` to record against the model instead (the answer will differ), or `--replay <path>` to use another fixture. Replay runs pi with `-e tracer/replay.ts --offline --model <provider>/<model>` and sets `PI_REPLAY` to the fixture; live args are unchanged. Replay re-emits the recorded `before_provider_request` payload and assistant messages verbatim — it does not recompute the wire conversion or reproduce chunk timing — and it still runs the real pi loop, tools, and tracer. Build a fixture from a committed trace with `node tracer/extract-replay.mjs labs/<lab>/trace.jsonl`.
+
+Requires `pi` on your `PATH`; `--live` also needs an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np -nc --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
 
 ```sh
 node tracer/record.mjs out.jsonl "your prompt" --ext path/to/extension.js --html out.html

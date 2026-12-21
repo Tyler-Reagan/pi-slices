@@ -50,10 +50,10 @@ This lab turns discovery **on** (drops `-ns -np -nc` and adds `-a`), so pi also 
 
 ## Re-run it yourself
 
-The run costs one small model call. From the repository root:
+From the repository root:
 
 ```sh
 node tracer/record.mjs --scenario 02-discovery
 ```
 
-This rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, tools, and `record.discovery: true` in `labs/scenarios.json`. The model's answer varies between runs and is not asserted; the trace facts (raw `/brief`, expanded prompt, context files, skills, `resources_discover`, loadout commands) are.
+This replays offline by default: model replies come from `replay.json`, so the run is deterministic and needs no model call or network, while still discovering project resources. It rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, tools, `record.discovery: true`, and `replay.json` in `labs/scenarios.json`. To record against the model instead, pass `--live`; the answer then varies between runs and is not asserted. The trace facts (raw `/brief`, expanded prompt, context files, skills, `resources_discover`, loadout commands) are asserted either way.

@@ -7,7 +7,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseTrace, createTraceWriter } from "./format.mjs";
-import { buildCommand, parseArgs, resolveScenario } from "./record.mjs";
+import { buildCommand, parseArgs, readReplayFixture, resolveScenario } from "./record.mjs";
 import { compareTraces, diffPaths, effectiveRecords, loadScenarios, parseArgs as parseDiffArgs, resolveInputs, stripVolatile } from "./diff.mjs";
 import { trace } from "./core.ts";
 
@@ -905,4 +905,259 @@ test("diff CLI exits 2 on an unreadable explicit manifest", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /cannot read manifest/);
   assert.equal(r.stdout, "");
+});
+
+// ---- offline replay (slice 09) ----
+
+const buildReplayTrace = (events) => {
+  const lines = [];
+  const w = createTraceWriter({ append: (l) => lines.push(l), run: "r", startedAt: 0 });
+  w.header();
+  for (const [event, data] of events) w.record("first", event, data);
+  return linesToText(lines);
+};
+
+test("record CLI parses --live and --replay and rejects conflicts", () => {
+  assert.equal(parseArgs(["out.jsonl", "hi", "--live"]).live, true);
+  assert.equal(parseArgs(["out.jsonl", "hi", "--replay", "fx.json"]).replay, "fx.json");
+  assert.equal(parseArgs(["--scenario", "01-the-loop", "--live"]).live, true);
+  assert.equal(parseArgs(["--scenario", "01-the-loop", "--replay", "fx.json"]).replay, "fx.json");
+  assert.throws(() => parseArgs(["out.jsonl", "hi", "--replay"]), /--replay needs a value/);
+  assert.throws(() => parseArgs(["out.jsonl", "hi", "--live", "--replay", "fx.json"]), /--live and --replay cannot be used together/);
+  assert.throws(() => parseArgs(["--new-lab", "x", "--prompt", "p", "--live"]), /--live cannot be used with --new-lab/);
+  assert.throws(() => parseArgs(["--new-lab", "x", "--prompt", "p", "--replay", "fx.json"]), /--replay cannot be used with --new-lab/);
+});
+
+test("resolveScenario resolves record.replay and rejects bad values", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const manifest = [
+      { id: "ok", trace: "t.jsonl", record: { prompt: "hi", replay: "t/replay.json" } },
+      { id: "none", trace: "t.jsonl", record: { prompt: "hi" } },
+      { id: "bad1", trace: "t.jsonl", record: { prompt: "hi", replay: "" } },
+      { id: "bad2", trace: "t.jsonl", record: { prompt: "hi", replay: 1 } },
+      { id: "bad3", trace: "t.jsonl", record: { prompt: "hi", replay: null } },
+    ];
+    assert.equal(resolveScenario(manifest, "ok", dir).replay, join(dir, "t/replay.json"));
+    assert.equal(resolveScenario(manifest, "none", dir).replay, undefined);
+    assert.throws(() => resolveScenario(manifest, "bad1", dir), /record\.replay/);
+    assert.throws(() => resolveScenario(manifest, "bad2", dir), /record\.replay/);
+    assert.throws(() => resolveScenario(manifest, "bad3", dir), /record\.replay/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("replay buildCommand inserts replay.ts, --offline/--model, and PI_REPLAY env", () => {
+  const replay = { path: "/abs/fx.json", provider: "deepseek", model: "deepseek-flash", api: "openai-completions" };
+  const command = buildCommand({ outPath: "out/trace.jsonl", prompt: "hello", extensions: ["ext.ts"], dir: "/repo/tracer", replay });
+  assert.deepEqual(command.args, [
+    "-ne", "-ns", "-np", "-nc", "--no-session", "--tools", "bash",
+    "-e", "/repo/tracer/first.ts", "-e", "/repo/tracer/replay.ts",
+    "-e", root("ext.ts"), "-e", "/repo/tracer/last.ts",
+    "-p", "hello",
+    "--offline", "--model", "deepseek/deepseek-flash",
+  ]);
+  assert.equal(command.env.PI_TRACE, root("out/trace.jsonl"));
+  assert.equal(command.env.PI_REPLAY, "/abs/fx.json");
+  assert.ok(command.args.indexOf("/repo/tracer/first.ts") < command.args.indexOf("/repo/tracer/replay.ts"));
+  assert.ok(command.args.indexOf("/repo/tracer/replay.ts") < command.args.indexOf(root("ext.ts")));
+  assert.ok(command.args.indexOf(root("ext.ts")) < command.args.indexOf("/repo/tracer/last.ts"));
+});
+
+test("discovery replay buildCommand keeps -a and appends --offline/--model", () => {
+  const replay = { path: "/abs/fx.json", provider: "deepseek", model: "deepseek-flash", api: "openai-completions" };
+  const command = buildCommand({ outPath: "trace.jsonl", prompt: "/brief", discovery: true, dir: "/repo/tracer", replay });
+  assert.deepEqual(command.args.slice(0, 3), ["-ne", "-a", "--no-session"]);
+  assert.deepEqual(command.args.slice(-3), ["--offline", "--model", "deepseek/deepseek-flash"]);
+  assert.ok(command.args.includes("/repo/tracer/replay.ts"));
+});
+
+test("readReplayFixture validates fixture shape before returning", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const good = join(dir, "good.json");
+    writeFileSync(good, JSON.stringify({ provider: "deepseek", model: "deepseek-flash", api: "openai-completions", turns: [{ request: {}, response: {} }] }));
+    const fx = readReplayFixture(good);
+    assert.equal(fx.provider, "deepseek");
+    assert.equal(fx.model, "deepseek-flash");
+    assert.equal(fx.api, "openai-completions");
+    assert.equal(fx.path, good);
+
+    const missing = join(dir, "missing.json");
+    assert.throws(() => readReplayFixture(missing), /cannot read replay fixture/);
+
+    const badJson = join(dir, "bad.json");
+    writeFileSync(badJson, "{");
+    assert.throws(() => readReplayFixture(badJson), /cannot parse replay fixture/);
+
+    const noProvider = join(dir, "noprovider.json");
+    writeFileSync(noProvider, JSON.stringify({ model: "m", api: "a", turns: [{}] }));
+    assert.throws(() => readReplayFixture(noProvider), /missing provider/);
+
+    const noTurns = join(dir, "noturns.json");
+    writeFileSync(noTurns, JSON.stringify({ provider: "p", model: "m", api: "a", turns: [] }));
+    assert.throws(() => readReplayFixture(noTurns), /has no turns/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("extract-replay CLI builds a deterministic fixture from a committed trace", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const out = join(dir, "replay.json");
+    const r = spawnSync(process.execPath, [root("tracer/extract-replay.mjs"), root("labs/01-the-loop/trace.jsonl"), "--out", out], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    const fixture = JSON.parse(readFileSync(out, "utf8"));
+    assert.equal(fixture.provider, "deepseek");
+    assert.equal(fixture.model, "deepseek-flash");
+    assert.equal(fixture.api, "openai-completions");
+    assert.equal(fixture.turns.length, 2);
+
+    const { records } = parseTrace(readFileSync(root("labs/01-the-loop/trace.jsonl"), "utf8"));
+    const firsts = records.filter((rec) => rec.phase === "first");
+    const reqs = firsts.filter((rec) => rec.event === "before_provider_request").map((rec) => rec.data.payload);
+    const replies = firsts.filter((rec) => rec.event === "message_end" && rec.data?.message?.role === "assistant").map((rec) => rec.data.message);
+    assert.equal(reqs.length, 2);
+    assert.equal(replies.length, 2);
+    assert.deepEqual(fixture.turns.map((t) => t.request), reqs);
+    assert.deepEqual(fixture.turns.map((t) => t.response), replies);
+    assert.equal(fixture.turns[0].response.stopReason, "toolUse");
+    assert.equal(fixture.turns[1].response.stopReason, "stop");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("extract-replay CLI exits 1 with no output file when the trace has no turns", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const trace = join(dir, "trace.jsonl");
+    writeFileSync(trace, buildReplayTrace([["input", { type: "input", text: "hi" }]]));
+    const out = join(dir, "replay.json");
+    const r = spawnSync(process.execPath, [root("tracer/extract-replay.mjs"), trace, "--out", out], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /no model turns found in trace/);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("extract-replay CLI exits 1 when a request has no assistant reply", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const trace = join(dir, "trace.jsonl");
+    writeFileSync(trace, buildReplayTrace([["before_provider_request", { type: "before_provider_request", payload: { model: "deepseek-flash" } }]]));
+    const out = join(dir, "replay.json");
+    const r = spawnSync(process.execPath, [root("tracer/extract-replay.mjs"), trace, "--out", out], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /without a following assistant reply/);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("extract-replay CLI exits 1 when turns disagree on provider/model/api", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const msg = (provider) => ({ type: "message_end", message: { role: "assistant", provider, model: "deepseek-flash", api: "openai-completions" } });
+    const trace = join(dir, "trace.jsonl");
+    writeFileSync(trace, buildReplayTrace([
+      ["before_provider_request", { type: "before_provider_request", payload: { model: "deepseek-flash" } }],
+      ["message_end", msg("deepseek")],
+      ["before_provider_request", { type: "before_provider_request", payload: { model: "deepseek-flash" } }],
+      ["message_end", msg("other")],
+    ]));
+    const out = join(dir, "replay.json");
+    const r = spawnSync(process.execPath, [root("tracer/extract-replay.mjs"), trace, "--out", out], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /turns disagree on provider\/model\/api/);
+    assert.equal(existsSync(out), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("record CLI replays scenarios offline by default and --live records live", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fixture = join(dir, "fixture");
+    mkdirSync(fixture);
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeFileSync(fakePi, `#!/usr/bin/env node
+import { appendFileSync, copyFileSync } from "node:fs";
+if (process.argv[2] === "--version") { console.log("1.10.0"); process.exit(0); }
+appendFileSync(process.env.FAKE_LOG, JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2), piReplay: process.env.PI_REPLAY ?? null }) + "\\n");
+copyFileSync(process.env.FAKE_TRACE, process.env.PI_TRACE);
+`);
+    chmodSync(fakePi, 0o755);
+    const replayFx = join(dir, "replay.json");
+    writeFileSync(replayFx, JSON.stringify({ provider: "deepseek", model: "deepseek-flash", api: "openai-completions", turns: [{ request: {}, response: {} }] }));
+    const manifest = [
+      { id: "a", trace: "a/trace.jsonl", record: { cwd: "fixture", tools: "bash", prompt: "hello a", extensions: [], replay: "replay.json" } },
+    ];
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const env = { ...process.env, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") };
+    const run = (args, log) => spawnSync(process.execPath, [root("tracer/record.mjs"), ...args], { encoding: "utf8", env: { ...env, FAKE_LOG: log } });
+
+    const log1 = join(dir, "log1.jsonl");
+    const replayRun = run(["--scenario", "a", "--manifest", manifestPath, "--pi", fakePi], log1);
+    assert.equal(replayRun.status, 0, replayRun.stderr);
+    const [replayCall] = readFileSync(log1, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(replayCall.piReplay, replayFx);
+    assert.equal(replayCall.argv[replayCall.argv.indexOf("--offline")], "--offline");
+    assert.equal(replayCall.argv[replayCall.argv.indexOf("--model") + 1], "deepseek/deepseek-flash");
+    assert.equal(replayCall.argv[replayCall.argv.indexOf("-p") + 1], "hello a");
+    const rFirst = replayCall.argv.indexOf(root("tracer/first.ts"));
+    const rReplay = replayCall.argv.indexOf(root("tracer/replay.ts"));
+    const rLast = replayCall.argv.indexOf(root("tracer/last.ts"));
+    assert.ok(rFirst < rReplay && rReplay < rLast);
+
+    const log2 = join(dir, "log2.jsonl");
+    const liveRun = run(["--scenario", "a", "--manifest", manifestPath, "--pi", fakePi, "--live"], log2);
+    assert.equal(liveRun.status, 0, liveRun.stderr);
+    const [liveCall] = readFileSync(log2, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(liveCall.piReplay, null);
+    assert.ok(!liveCall.argv.includes(root("tracer/replay.ts")));
+    assert.ok(!liveCall.argv.includes("--offline"));
+    assert.equal(liveCall.argv[liveCall.argv.indexOf("-p") + 1], "hello a");
+
+    const overrideFx = join(dir, "override.json");
+    writeFileSync(overrideFx, JSON.stringify({ provider: "p", model: "m", api: "a", turns: [{}] }));
+    const log3 = join(dir, "log3.jsonl");
+    const overrideRun = run(["--scenario", "a", "--manifest", manifestPath, "--pi", fakePi, "--replay", overrideFx], log3);
+    assert.equal(overrideRun.status, 0, overrideRun.stderr);
+    const [overrideCall] = readFileSync(log3, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(overrideCall.piReplay, overrideFx);
+    assert.equal(overrideCall.argv[overrideCall.argv.indexOf("--model") + 1], "p/m");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("record CLI exits 1 before spawn when a scenario replay fixture is invalid", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    const manifest = [
+      { id: "a", trace: "a/trace.jsonl", record: { cwd: ".", tools: "bash", prompt: "hello a", extensions: [], replay: "missing.json" } },
+    ];
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const logPath = join(dir, "log.jsonl");
+    const r = spawnSync(process.execPath, [root("tracer/record.mjs"), "--scenario", "a", "--manifest", manifestPath, "--pi", fakePi], {
+      encoding: "utf8",
+      env: { ...process.env, FAKE_LOG: logPath, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") },
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /cannot read replay fixture/);
+    assert.equal(existsSync(logPath), false); // pi never spawned
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -35,7 +35,7 @@ The first/last layer shows hook-level differences only. Effects that bypass pi's
 
 ## 5. Provider formats beyond chat-completions
 
-Only DeepSeek's chat-completions format has been recorded. Anthropic and Responses-style payloads put the system prompt and tool results in different places, and those shapes are untested here.
+Only DeepSeek's chat-completions format has been recorded. Anthropic and Responses-style payloads put the system prompt and tool results in different places, and those shapes are untested here. Offline replay replays the recorded DeepSeek payload verbatim, so it does not add other provider formats.
 
 ## 6. Drift
 

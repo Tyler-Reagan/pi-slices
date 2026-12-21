@@ -17,4 +17,4 @@ From the repository root:
 node tracer/record.mjs --scenario case-ponytail
 ```
 
-This rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` using the prompt, fixture directory, tools, and extension path in `labs/scenarios.json`.
+This replays offline by default: model replies come from `replay.json`, so the run is deterministic and needs no model call or network, while still loading the ponytail extension between the tracers. It rewrites `trace.jsonl`, `trace.html`, and `labs/index.html` from the prompt, fixture directory, tools, extension path, and `replay.json` in `labs/scenarios.json`. To record against the model instead, pass `--live`.

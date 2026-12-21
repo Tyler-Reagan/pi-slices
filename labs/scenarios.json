@@ -8,7 +8,8 @@
       "cwd": "01-the-loop/fixture",
       "tools": "bash",
       "prompt": "List the files in this directory using bash, then tell me how many there are.",
-      "extensions": []
+      "extensions": [],
+      "replay": "01-the-loop/replay.json"
     }
   },
   {
@@ -21,7 +22,8 @@
       "cwd": "01-the-loop/fixture",
       "tools": "bash",
       "prompt": "List the files in this directory using bash, then tell me how many there are.",
-      "extensions": ["~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js"]
+      "extensions": ["~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js"],
+      "replay": "case-ponytail/replay.json"
     }
   },
   {
@@ -34,7 +36,8 @@
       "prompt": "/brief",
       "tools": "bash",
       "discovery": true,
-      "extensions": []
+      "extensions": [],
+      "replay": "02-discovery/replay.json"
     }
   }
 ]
