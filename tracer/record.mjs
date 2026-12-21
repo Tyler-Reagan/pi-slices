@@ -2,19 +2,26 @@
 // Record one pi run between the two tracers, then optionally render it.
 // Usage: node tracer/record.mjs --scenario <id|all> [--manifest <path>] [--ext <path>]... [--tools bash] [--pi pi] [-- <extra pi args>]
 //        node tracer/record.mjs <trace.jsonl> "<prompt>" [--ext <path>]... [--html <page.html>] [--tools bash] [-- <extra pi args>]
-import { mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const tracerDir = dirname(fileURLToPath(import.meta.url));
 const renderScript = join(tracerDir, "../render/trace-to-html.mjs");
 const DEFAULT_MANIFEST = join(tracerDir, "../labs/scenarios.json");
 const USAGE = "usage: node tracer/record.mjs --scenario <id|all> [--manifest <path>] [--ext <path>]... [--tools bash] [--pi pi] [-- <extra pi args>]\n" +
-  "       node tracer/record.mjs <trace.jsonl> \"<prompt>\" [--ext <path>]... [--html <page.html>] [--tools bash] [-- <extra pi args>]";
+  "       node tracer/record.mjs <trace.jsonl> \"<prompt>\" [--ext <path>]... [--html <page.html>] [--tools bash] [-- <extra pi args>]\n" +
+  "       node tracer/record.mjs --new-lab <id> --prompt \"<text>\" [--manifest <path>] [--fixture <dir>] [--ext <path>]... [--tools bash] [--pi pi]";
 
 const expandHome = (p) => p === "~" ? homedir() : p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
+
+const fail = (message, exitCode) => {
+  const err = new Error(message);
+  err.exitCode = exitCode;
+  return err;
+};
 
 export function parseArgs(argv) {
   const opts = { extensions: [], extra: [] };
@@ -31,11 +38,29 @@ export function parseArgs(argv) {
     else if (a === "--tools") opts.tools = valueFor(a, argv[++i]);
     else if (a === "--pi") opts.pi = valueFor(a, argv[++i]);
     else if (a === "--scenario") opts.scenario = valueFor(a, argv[++i]);
+    else if (a === "--new-lab") opts.newLab = valueFor(a, argv[++i]);
+    else if (a === "--prompt") opts.prompt = valueFor(a, argv[++i]);
+    else if (a === "--fixture") opts.fixture = valueFor(a, argv[++i]);
     else if (a === "--manifest") opts.manifest = valueFor(a, argv[++i]);
     else if (a === "--") { opts.extra = argv.slice(i + 1); break; }
     else positional.push(a);
   }
   if (opts.help) return opts;
+  if (opts.newLab === undefined) {
+    if (opts.prompt !== undefined) throw new Error("--prompt requires --new-lab");
+    if (opts.fixture !== undefined) throw new Error("--fixture requires --new-lab");
+  }
+  if (opts.newLab !== undefined) {
+    if (!opts.newLab) throw new Error("--new-lab needs a value");
+    if (opts.scenario !== undefined) throw new Error("--new-lab cannot be used with --scenario");
+    if (positional.length) throw new Error(`unexpected argument: ${positional[0]}`);
+    if (opts.html !== undefined) throw new Error("--html cannot be used with --new-lab");
+    if (opts.prompt === undefined) throw new Error("--new-lab requires --prompt");
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(opts.newLab)) throw new Error(`invalid lab id: ${opts.newLab}`);
+    opts.manifest ??= DEFAULT_MANIFEST;
+    opts.tools ??= "bash";
+    return opts;
+  }
   if (opts.scenario !== undefined) {
     if (!opts.scenario) throw new Error("--scenario needs a value");
     if (positional.length) throw new Error(`unexpected argument: ${positional[0]}`);
@@ -107,16 +132,93 @@ function recordRun(opts, outPath, prompt, extensions, cwd) {
     console.error(`[pi-slices] recorded with pi ${version}, but source citations are for pi ${cited}; cited lines may not match this run`);
   }
   const result = spawnSync(command.cmd, command.args, { stdio: "inherit", env: { ...process.env, ...command.env }, ...(cwd ? { cwd } : {}) });
-  if (result.error) { console.error(`cannot run ${command.cmd}: ${result.error.message}`); process.exit(1); }
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.error) throw fail(`cannot run ${command.cmd}: ${result.error.message}`, 1);
+  if (result.status !== 0) throw fail(`pi exited with status ${result.status}`, result.status ?? 1);
   console.log(`trace: ${outPath}`);
 }
 
 function renderPage(tracePath, htmlPath) {
   mkdirSync(dirname(htmlPath), { recursive: true });
   const render = spawnSync(process.execPath, [renderScript, tracePath, htmlPath], { stdio: "inherit" });
-  if (render.status !== 0) process.exit(render.status ?? 1);
+  if (render.status !== 0) throw fail(`render failed with status ${render.status}`, render.status ?? 1);
 }
+
+// Store a path relative to the manifest dir (or home) so the manifest is stable across cwd and machines.
+const portablePath = (absPath, manifestDir) => {
+  const rel = relative(manifestDir, absPath);
+  if (rel && !rel.startsWith("..") && !isAbsolute(rel)) return rel;
+  const fromHome = relative(homedir(), absPath);
+  if (fromHome && !fromHome.startsWith("..") && !isAbsolute(fromHome)) return join("~", fromHome);
+  return absPath;
+};
+
+function scaffoldLab(opts) {
+  const id = opts.newLab;
+  const manifestPath = resolve(opts.manifest);
+  const manifestDir = dirname(manifestPath);
+  let manifestText;
+  let manifest;
+  try {
+    manifestText = readFileSync(manifestPath, "utf8");
+    manifest = JSON.parse(manifestText);
+  } catch (err) {
+    throw fail(`cannot read manifest ${manifestPath}: ${err.message}`, 2);
+  }
+  if (!Array.isArray(manifest)) throw fail(`manifest is not a JSON array: ${manifestPath}`, 2);
+  if (manifest.some((s) => s.id === id)) throw fail(`lab ${id} already exists in manifest`, 2);
+
+  const manifestDirReal = realpathSync(manifestDir);
+  const labDir = join(manifestDir, id);
+  if (existsSync(labDir)) throw fail(`lab directory already exists: ${labDir}`, 2);
+
+  let fixtureAbs;
+  let cwdPortable;
+  if (opts.fixture !== undefined) {
+    const fixturePath = resolve(opts.fixture);
+    if (!existsSync(fixturePath)) throw fail(`fixture not found: ${opts.fixture}`, 2);
+    fixtureAbs = realpathSync(fixturePath);
+    if (!statSync(fixtureAbs).isDirectory()) throw fail(`fixture is not a directory: ${opts.fixture}`, 2);
+    cwdPortable = portablePath(fixtureAbs, manifestDirReal);
+  } else {
+    cwdPortable = `${id}/fixture`;
+  }
+
+  const extAbs = opts.extensions.map((e) => {
+    const p = resolve(e);
+    if (!existsSync(p)) throw fail(`extension not found: ${e}`, 2);
+    return realpathSync(p);
+  });
+  const extPortable = extAbs.map((p) => portablePath(p, manifestDirReal));
+
+  let manifestWritten = false;
+  try {
+    mkdirSync(labDir, { recursive: true });
+    const cwd = opts.fixture !== undefined ? fixtureAbs : join(labDir, "fixture");
+    if (opts.fixture === undefined) mkdirSync(cwd, { recursive: true });
+    const trace = join(labDir, "trace.jsonl");
+    recordRun({ ...opts, tools: opts.tools }, trace, opts.prompt, extAbs, cwd);
+    renderPage(trace, join(labDir, "trace.html"));
+    manifest.push({ id, name: id, description: opts.prompt, trace: `${id}/trace.jsonl`, record: { cwd: cwdPortable, tools: opts.tools, prompt: opts.prompt, extensions: extPortable } });
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    manifestWritten = true;
+    const explorer = join(manifestDir, "index.html");
+    const render = spawnSync(process.execPath, [renderScript, "--explorer", manifestPath, explorer], { stdio: "inherit" });
+    if (render.status !== 0) throw fail(`explorer render failed (status ${render.status})`, render.status ?? 1);
+    console.log(`created lab ${id}`);
+  } catch (err) {
+    if (manifestWritten) writeFileSync(manifestPath, manifestText);
+    rmSync(labDir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+const exitOnFailure = (err) => {
+  if (err && typeof err.exitCode === "number") {
+    console.error(err.message);
+    process.exit(err.exitCode);
+  }
+  throw err;
+};
 
 function main() {
   let opts;
@@ -127,6 +229,14 @@ function main() {
     process.exit(2);
   }
   if (opts.help) return console.log(USAGE);
+  if (opts.newLab !== undefined) {
+    try {
+      scaffoldLab(opts);
+    } catch (err) {
+      exitOnFailure(err);
+    }
+    return;
+  }
   if (opts.scenario !== undefined) {
     const manifestPath = resolve(opts.manifest);
     let scenarios;
@@ -139,19 +249,27 @@ function main() {
       console.error(`[pi-slices] ${err.message}`);
       process.exit(2);
     }
-    for (const sc of scenarios) {
-      const tools = opts.tools !== undefined ? opts.tools : sc.tools;
-      recordRun({ ...opts, tools }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd);
-      renderPage(sc.trace, sc.html);
+    try {
+      for (const sc of scenarios) {
+        const tools = opts.tools !== undefined ? opts.tools : sc.tools;
+        recordRun({ ...opts, tools }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd);
+        renderPage(sc.trace, sc.html);
+      }
+      const explorer = join(dirname(manifestPath), "index.html");
+      const render = spawnSync(process.execPath, [renderScript, "--explorer", manifestPath, explorer], { stdio: "inherit" });
+      if (render.status !== 0) throw fail(`explorer render failed (status ${render.status})`, render.status ?? 1);
+    } catch (err) {
+      exitOnFailure(err);
     }
-    const explorer = join(dirname(manifestPath), "index.html");
-    const render = spawnSync(process.execPath, [renderScript, "--explorer", manifestPath, explorer], { stdio: "inherit" });
-    if (render.status !== 0) process.exit(render.status ?? 1);
     return;
   }
   const outPath = resolve(opts.outPath);
-  recordRun(opts, outPath, opts.prompt, opts.extensions);
-  if (opts.html) renderPage(outPath, resolve(opts.html));
+  try {
+    recordRun(opts, outPath, opts.prompt, opts.extensions);
+    if (opts.html) renderPage(outPath, resolve(opts.html));
+  } catch (err) {
+    exitOnFailure(err);
+  }
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };

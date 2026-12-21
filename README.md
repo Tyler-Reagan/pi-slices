@@ -58,6 +58,14 @@ node tracer/record.mjs out.jsonl "your prompt" --ext path/to/extension.js --html
 
 Load extensions between `first.ts` and `last.ts`. `-ne -ns -np` disables your installed extensions, skills, and prompt templates so the baseline is vanilla pi. The tracer only sees what passes through hooks; observing listeners, extension state, and transport-layer interception don't appear in the layer. Traces use format v1; traces without a v1 header are rejected.
 
+### Create a new lab
+
+```sh
+node tracer/record.mjs --new-lab my-lab --prompt "list the files"
+```
+
+This creates `labs/my-lab/` with a default `fixture/`, records the prompt through both tracers, renders `labs/my-lab/trace.html`, appends the lab to `labs/scenarios.json`, and rebuilds `labs/index.html`. Options: `--fixture <dir>` records from an existing directory instead of creating a default fixture, `--ext <path>` loads an extension between the tracers (repeatable), `--tools <name>` sets the tool (default `bash`), and `--manifest <path>` uses a different manifest (default `labs/scenarios.json`). The id must be lowercase letters, digits, and single hyphens. Everything is validated before anything is written; if recording or rendering fails, the manifest is left unchanged and any directory the command created is removed (a `--fixture` directory you point at is never deleted).
+
 To diff two traces (or two `labs/scenarios.json` scenario ids) as a plain-text report:
 
 ```sh

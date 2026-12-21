@@ -132,6 +132,32 @@ test("scenario CLI parses flags and resolves committed lab metadata", () => {
   assert.deepEqual(pony.extensions, [join(homedir(), ".pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js")]);
 });
 
+test("scaffold CLI parses --new-lab flags and rejects conflicts", () => {
+  const basic = parseArgs(["--new-lab", "my-lab", "--prompt", "hi"]);
+  assert.equal(basic.newLab, "my-lab");
+  assert.equal(basic.prompt, "hi");
+  assert.equal(basic.manifest, root("labs/scenarios.json"));
+  assert.equal(basic.tools, "bash");
+  assert.deepEqual(basic.extensions, []);
+
+  const full = parseArgs(["--new-lab", "a-b", "--prompt", "p", "--fixture", "f", "--ext", "e.js", "--tools", "read"]);
+  assert.equal(full.fixture, "f");
+  assert.equal(full.tools, "read");
+  assert.deepEqual(full.extensions, ["e.js"]);
+
+  assert.throws(() => parseArgs(["--new-lab"]), /--new-lab needs a value/);
+  assert.throws(() => parseArgs(["--new-lab", "x"]), /--new-lab requires --prompt/);
+  assert.throws(() => parseArgs(["--new-lab", "Bad_Name", "--prompt", "p"]), /invalid lab id: Bad_Name/);
+  assert.throws(() => parseArgs(["--new-lab", "a--b", "--prompt", "p"]), /invalid lab id/);
+  assert.throws(() => parseArgs(["--new-lab", "-a", "--prompt", "p"]), /invalid lab id/);
+  assert.throws(() => parseArgs(["--new-lab", "a-", "--prompt", "p"]), /invalid lab id/);
+  assert.throws(() => parseArgs(["--new-lab", "a", "--scenario", "all", "--prompt", "p"]), /--new-lab cannot be used with --scenario/);
+  assert.throws(() => parseArgs(["--new-lab", "a", "--prompt", "p", "positional"]), /unexpected argument: positional/);
+  assert.throws(() => parseArgs(["--new-lab", "a", "--prompt", "p", "--html", "h.html"]), /--html cannot be used with --new-lab/);
+  assert.throws(() => parseArgs(["out.jsonl", "hi", "--prompt", "p"]), /--prompt requires --new-lab/);
+  assert.throws(() => parseArgs(["out.jsonl", "hi", "--fixture", "f"]), /--fixture requires --new-lab/);
+});
+
 test("resolveScenario applies defaults and rejects bad metadata", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
   try {
@@ -387,6 +413,172 @@ test("record CLI runs scenarios from the manifest, renders pages, and rebuilds t
     const failed = run(["--scenario", "x", "--manifest", badManifest, "--pi", failPi]);
     assert.equal(failed.status, 4);
     assert.equal(existsSync(join(badDir, "index.html")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scaffold creates a lab, records, appends manifest entry, and rebuilds explorer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    mkdirSync(join(dir, "existing"));
+    writeFileSync(join(dir, "existing", "trace.jsonl"), readFileSync(root("labs/01-the-loop/trace.jsonl"), "utf8"));
+    const manifest = [
+      { id: "existing", name: "Existing", description: "d", trace: "existing/trace.jsonl", record: { cwd: "existing/fixture", tools: "bash", prompt: "p", extensions: [] } },
+    ];
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    const ext = join(dir, "ext.js");
+    writeFileSync(ext, "// ext");
+    const logPath = join(dir, "log.jsonl");
+    const r = spawnSync(process.execPath, [root("tracer/record.mjs"), "--new-lab", "my-lab", "--prompt", "hello lab", "--manifest", manifestPath, "--pi", fakePi, "--ext", ext], {
+      encoding: "utf8",
+      env: { ...process.env, FAKE_LOG: logPath, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const labDir = join(dir, "my-lab");
+    for (const f of ["trace.jsonl", "trace.html", "fixture"]) assert.equal(existsSync(join(labDir, f)), true, f);
+    assert.equal(existsSync(join(dir, "index.html")), true);
+
+    const updated = JSON.parse(readFileSync(manifestPath, "utf8"));
+    assert.equal(updated.length, 2);
+    assert.deepEqual(updated[0], manifest[0]);
+    const entry = updated[1];
+    assert.equal(entry.id, "my-lab");
+    assert.equal(entry.name, "my-lab");
+    assert.equal(entry.description, "hello lab");
+    assert.equal(entry.trace, "my-lab/trace.jsonl");
+    assert.deepEqual(entry.record, { cwd: "my-lab/fixture", tools: "bash", prompt: "hello lab", extensions: ["ext.js"] });
+
+    const [call] = readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(call.cwd, realpathSync(join(labDir, "fixture")));
+    assert.equal(call.argv[call.argv.indexOf("-p") + 1], "hello lab");
+    assert.equal(call.argv[call.argv.indexOf("--tools") + 1], "bash");
+    const extIdx = call.argv.indexOf(realpathSync(ext));
+    assert.equal(call.argv[extIdx - 1], "-e");
+    assert.ok(call.argv.indexOf(root("tracer/first.ts")) < extIdx && extIdx < call.argv.indexOf(root("tracer/last.ts")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scaffold reuses an existing fixture and stores portable ext paths", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    const fixture = join(dir, "shared-fixture");
+    mkdirSync(fixture);
+    const extA = join(dir, "ext-a.js");
+    const extB = join(dir, "ext-b.js");
+    writeFileSync(extA, "// a");
+    writeFileSync(extB, "// b");
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, "[]\n");
+    const logPath = join(dir, "log.jsonl");
+    const r = spawnSync(process.execPath, [
+      root("tracer/record.mjs"), "--new-lab", "with-fixture", "--prompt", "hi", "--fixture", fixture,
+      "--ext", extA, "--ext", extB, "--manifest", manifestPath, "--pi", fakePi,
+    ], { encoding: "utf8", env: { ...process.env, FAKE_LOG: logPath, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") } });
+    assert.equal(r.status, 0, r.stderr);
+    const labDir = join(dir, "with-fixture");
+    assert.equal(existsSync(join(labDir, "fixture")), false);
+    assert.equal(existsSync(join(labDir, "trace.jsonl")), true);
+
+    const updated = JSON.parse(readFileSync(manifestPath, "utf8"));
+    assert.equal(updated.length, 1);
+    const entry = updated[0];
+    assert.equal(entry.record.cwd, "shared-fixture");
+    assert.deepEqual(entry.record.extensions, ["ext-a.js", "ext-b.js"]);
+
+    const [call] = readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(call.cwd, realpathSync(fixture));
+    const extIdxA = call.argv.indexOf(realpathSync(extA));
+    const extIdxB = call.argv.indexOf(realpathSync(extB));
+    assert.equal(call.argv[extIdxA - 1], "-e");
+    assert.equal(call.argv[extIdxB - 1], "-e");
+    assert.ok(call.argv.indexOf(root("tracer/first.ts")) < extIdxA && extIdxA < extIdxB && extIdxB < call.argv.indexOf(root("tracer/last.ts")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scaffold validation failures leave manifest and filesystem unchanged", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    const manifestPath = join(dir, "scenarios.json");
+    const original = JSON.stringify([{ id: "dup", name: "Dup", trace: "dup/trace.jsonl", record: { cwd: ".", tools: "bash", prompt: "p", extensions: [] } }], null, 2) + "\n";
+    writeFileSync(manifestPath, original);
+    const env = { ...process.env, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") };
+    const run = (args) => spawnSync(process.execPath, [root("tracer/record.mjs"), ...args], { encoding: "utf8", env });
+
+    const dup = run(["--new-lab", "dup", "--prompt", "p", "--manifest", manifestPath, "--pi", fakePi]);
+    assert.equal(dup.status, 2);
+    assert.match(dup.stderr, /already exists in manifest/);
+    assert.equal(readFileSync(manifestPath, "utf8"), original);
+
+    const labDir = join(dir, "existing-dir");
+    mkdirSync(labDir);
+    const existing = run(["--new-lab", "existing-dir", "--prompt", "p", "--manifest", manifestPath, "--pi", fakePi]);
+    assert.equal(existing.status, 2);
+    assert.match(existing.stderr, /lab directory already exists/);
+    assert.equal(readFileSync(manifestPath, "utf8"), original);
+
+    const missingFixture = run(["--new-lab", "m1", "--prompt", "p", "--fixture", join(dir, "nope"), "--manifest", manifestPath, "--pi", fakePi]);
+    assert.equal(missingFixture.status, 2);
+    assert.match(missingFixture.stderr, /fixture not found/);
+    assert.equal(existsSync(join(dir, "m1")), false);
+
+    const missingExt = run(["--new-lab", "m2", "--prompt", "p", "--ext", join(dir, "nope.js"), "--manifest", manifestPath, "--pi", fakePi]);
+    assert.equal(missingExt.status, 2);
+    assert.match(missingExt.stderr, /extension not found/);
+    assert.equal(existsSync(join(dir, "m2")), false);
+
+    const badName = run(["--new-lab", "Bad_Name", "--prompt", "p", "--manifest", manifestPath, "--pi", fakePi]);
+    assert.equal(badName.status, 2);
+    assert.match(badName.stderr, /invalid lab id/);
+    assert.equal(readFileSync(manifestPath, "utf8"), original);
+
+    const notArrayPath = join(dir, "notarray.json");
+    writeFileSync(notArrayPath, "{}");
+    const notArray = run(["--new-lab", "m3", "--prompt", "p", "--manifest", notArrayPath, "--pi", fakePi]);
+    assert.equal(notArray.status, 2);
+    assert.match(notArray.stderr, /not a JSON array/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scaffold failure cleanup removes created dirs, restores manifest, preserves pre-existing fixture", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const failPi = join(dir, "fail-pi.mjs");
+    writeFileSync(failPi, "#!/usr/bin/env node\nif (process.argv[2] === '--version') process.exit(0);\nprocess.exit(4);\n");
+    chmodSync(failPi, 0o755);
+    const manifestPath = join(dir, "scenarios.json");
+    const original = "[]\n";
+    const run = (args) => {
+      writeFileSync(manifestPath, original);
+      return spawnSync(process.execPath, [root("tracer/record.mjs"), ...args], { encoding: "utf8", env: { ...process.env } });
+    };
+
+    const doomed = run(["--new-lab", "doomed", "--prompt", "p", "--manifest", manifestPath, "--pi", failPi]);
+    assert.equal(doomed.status, 4);
+    assert.equal(existsSync(join(dir, "doomed")), false);
+    assert.equal(readFileSync(manifestPath, "utf8"), original);
+
+    const fixture = join(dir, "shared-fixture");
+    mkdirSync(fixture);
+    writeFileSync(join(fixture, "keep.txt"), "keep");
+    const withFixture = run(["--new-lab", "doomed2", "--prompt", "p", "--fixture", fixture, "--manifest", manifestPath, "--pi", failPi]);
+    assert.equal(withFixture.status, 4);
+    assert.equal(existsSync(join(dir, "doomed2")), false);
+    assert.equal(existsSync(join(fixture, "keep.txt")), true);
+    assert.equal(readFileSync(manifestPath, "utf8"), original);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
