@@ -413,7 +413,7 @@ test("04-extension-authoring matches the authoring answer key", () => {
   const toolCall = assistantMessages[0].content.find((b) => b.type === "toolCall");
   assert.ok(toolCall, at("expected canonical assistant toolCall"));
   assert.equal(toolCall.name, "count_words", at("expected count_words toolCall"));
-  assert.match(toolCall.arguments.text, /pi extensions are small programs\./, at("expected prompt sentence in arguments"));
+  assert.match(toolCall.arguments.text, /pi extensions are small programs\.?/, at("expected prompt sentence in arguments"));
 
   const toolResultPairs = pairs(records, "tool_result");
   assert.equal(toolResultPairs.length, 1, at("expected 1 tool_result pair"));

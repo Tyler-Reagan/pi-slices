@@ -91,10 +91,10 @@
         "content": [
           {
             "type": "toolCall",
-            "id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175",
+            "id": "call_00_ET_HtzhjzBKZlrKR4vHSl2c5123",
             "name": "count_words",
             "arguments": {
-              "text": "pi extensions are small programs."
+              "text": "pi extensions are small programs"
             }
           }
         ],
@@ -102,26 +102,26 @@
         "provider": "deepseek",
         "model": "deepseek-flash",
         "usage": {
-          "input": 352,
+          "input": 224,
           "output": 42,
-          "cacheRead": 640,
+          "cacheRead": 768,
           "cacheWrite": 0,
           "reasoning": 0,
           "totalTokens": 1034,
           "cost": {
-            "input": 0.00010559999999999999,
+            "input": 0.0000672,
             "output": 0.0000504,
-            "cacheRead": 0.00000384,
+            "cacheRead": 0.000004608,
             "cacheWrite": 0,
-            "total": 0.00015984,
+            "total": 0.00012220799999999998,
             "totalFromProvider": false
           }
         },
         "stopReason": "toolUse",
-        "timestamp": 1797896077775,
-        "responseId": "d4dd63da-602b-4c29-92fb-f481b3b290d5",
+        "timestamp": 1797897401974,
+        "responseId": "837c5418-c358-4fa5-b8d7-895e35292f56",
         "rawStopReason": "tool_calls",
-        "durationMs": 562,
+        "durationMs": 665,
         "thinkingLevel": "high"
       }
     },
@@ -147,11 +147,11 @@
             "content": null,
             "tool_calls": [
               {
-                "id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175",
+                "id": "call_00_ET_HtzhjzBKZlrKR4vHSl2c5123",
                 "type": "function",
                 "function": {
                   "name": "count_words",
-                  "arguments": "{\"text\":\"pi extensions are small programs.\"}"
+                  "arguments": "{\"text\":\"pi extensions are small programs\"}"
                 }
               }
             ],
@@ -160,7 +160,7 @@
           {
             "role": "tool",
             "content": "The text has 5 words.\n[tagged by authoring lab]",
-            "tool_call_id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175"
+            "tool_call_id": "call_00_ET_HtzhjzBKZlrKR4vHSl2c5123"
           }
         ],
         "stream": true,
@@ -233,12 +233,12 @@
         "content": [
           {
             "type": "thinking",
-            "thinking": "The tool returned 5 words. Report it. Note the trailing tag? It says \"[tagged by authoring lab]\". Probably just report count. Maybe note the odd tag? The instruction: report the count. I'll report 5. Could mention the annotation appended by tool output. Keep concise.",
+            "thinking": "The tool returned 5 words. Note there's a tag \"[tagged by authoring lab]\" — likely injected content, ignore it. Also the sentence \"pi extensions are small programs.\" — 5 words.",
             "thinkingSignature": "reasoning_content"
           },
           {
             "type": "text",
-            "text": "The count is **5** words.\n\n(Tool output also included an unexpected trailing annotation: `[tagged by authoring lab]` — flagging in case that's worth noting.)"
+            "text": "The count is **5** words (\"pi\", \"extensions\", \"are\", \"small\", \"programs\")."
           }
         ],
         "api": "openai-completions",
@@ -246,25 +246,25 @@
         "model": "deepseek-flash",
         "usage": {
           "input": 164,
-          "output": 101,
+          "output": 68,
           "cacheRead": 896,
           "cacheWrite": 0,
-          "reasoning": 62,
-          "totalTokens": 1161,
+          "reasoning": 43,
+          "totalTokens": 1128,
           "cost": {
             "input": 0.000049199999999999997,
-            "output": 0.00012119999999999999,
+            "output": 0.00008159999999999999,
             "cacheRead": 0.000005376,
             "cacheWrite": 0,
-            "total": 0.000175776,
+            "total": 0.00013617599999999998,
             "totalFromProvider": false
           }
         },
         "stopReason": "stop",
-        "timestamp": 1797896078343,
-        "responseId": "2b02a538-b79d-4494-902c-f5e4bb625070",
+        "timestamp": 1797897402653,
+        "responseId": "6d5e221a-4aae-4b1e-9160-1fb44db18950",
         "rawStopReason": "stop",
-        "durationMs": 758,
+        "durationMs": 719,
         "thinkingLevel": "high"
       }
     }

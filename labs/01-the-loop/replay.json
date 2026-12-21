@@ -71,7 +71,7 @@
         "content": [
           {
             "type": "toolCall",
-            "id": "call_00_ET_Su6cteb9TE3v8KVChn5l5490",
+            "id": "call_00_ET_vmc96XqmydqEcMVZtunD9087",
             "name": "bash",
             "arguments": {
               "command": "ls -la",
@@ -99,10 +99,10 @@
           }
         },
         "stopReason": "toolUse",
-        "timestamp": 1797887402032,
-        "responseId": "4e00588c-d0e2-433c-a063-927ddf95303f",
+        "timestamp": 1797897394040,
+        "responseId": "43ede384-195d-459c-ad1c-caae42487cfa",
         "rawStopReason": "tool_calls",
-        "durationMs": 1446,
+        "durationMs": 524,
         "thinkingLevel": "high"
       }
     },
@@ -128,7 +128,7 @@
             "content": null,
             "tool_calls": [
               {
-                "id": "call_00_ET_Su6cteb9TE3v8KVChn5l5490",
+                "id": "call_00_ET_vmc96XqmydqEcMVZtunD9087",
                 "type": "function",
                 "function": {
                   "name": "bash",
@@ -140,8 +140,8 @@
           },
           {
             "role": "tool",
-            "content": "total 16\ndrwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:51 .\ndrwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..\n-rw-r--r--@ 1 tylerreagan  staff    6 Dec 21 09:51 a.txt\n-rw-r--r--@ 1 tylerreagan  staff    5 Dec 21 09:51 b.txt\n",
-            "tool_call_id": "call_00_ET_Su6cteb9TE3v8KVChn5l5490"
+            "content": "total 16\ndrwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:51 .\ndrwxr-xr-x@ 8 tylerreagan  staff  256 Dec 21 15:31 ..\n-rw-r--r--@ 1 tylerreagan  staff    6 Dec 21 09:51 a.txt\n-rw-r--r--@ 1 tylerreagan  staff    5 Dec 21 09:51 b.txt\n",
+            "tool_call_id": "call_00_ET_vmc96XqmydqEcMVZtunD9087"
           }
         ],
         "stream": true,
@@ -193,13 +193,8 @@
         "role": "assistant",
         "content": [
           {
-            "type": "thinking",
-            "thinking": "Two files. Answer.",
-            "thinkingSignature": "reasoning_content"
-          },
-          {
             "type": "text",
-            "text": "**Files in `/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture`:**\n\n1. `a.txt` (6 bytes)\n2. `b.txt` (5 bytes)\n\n**Count: 2 files** (no subdirectories, no hidden files)."
+            "text": "There are 2 files in this directory:\n\n- `a.txt`\n- `b.txt`\n\n(`.` and `..` are directory entries, not files.)"
           }
         ],
         "api": "openai-completions",
@@ -207,25 +202,25 @@
         "model": "deepseek-flash",
         "usage": {
           "input": 200,
-          "output": 70,
+          "output": 34,
           "cacheRead": 896,
           "cacheWrite": 0,
-          "reasoning": 5,
-          "totalTokens": 1166,
+          "reasoning": 0,
+          "totalTokens": 1130,
           "cost": {
             "input": 0.000059999999999999995,
-            "output": 0.000084,
+            "output": 0.000040799999999999996,
             "cacheRead": 0.000005376,
             "cacheWrite": 0,
-            "total": 0.00014937599999999997,
+            "total": 0.00010617599999999998,
             "totalFromProvider": false
           }
         },
         "stopReason": "stop",
-        "timestamp": 1797887403506,
-        "responseId": "1920dbec-a883-4ebc-a801-04fccdd5e530",
+        "timestamp": 1797897394595,
+        "responseId": "386fa0e4-08e8-4dbd-9708-dc9dafa25cb4",
         "rawStopReason": "stop",
-        "durationMs": 1318,
+        "durationMs": 642,
         "thinkingLevel": "high"
       }
     }
