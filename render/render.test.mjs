@@ -155,3 +155,110 @@ test("scenario manifest lists real traces and builds an explorer with tabs and p
   assert.equal(new Set(ids).size, ids.length, "duplicate element ids across scenarios");
   for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(target), `missing anchor ${target}`);
 });
+
+// ---- Loop narration ----
+
+const turn = (seq, turnEnd) => [
+  { phase: "first", seq: seq * 2, t: seq * 2, event: "turn_start", data: { turnIndex: 0 } },
+  { phase: "first", seq: seq * 2 + 1, t: seq * 2 + 1, event: "turn_end", data: turnEnd },
+];
+
+test("loop decision shows tool names, stopReason, and the derived marker", () => {
+  const { html } = render(turn(0, {
+    message: { stopReason: "toolUse", content: [{ type: "toolCall", name: "bash", arguments: { command: "ls" } }] },
+    toolResults: [{ toolName: "bash", toolCallId: "c1" }],
+    outcome: "completed",
+    continue: false,
+  }));
+  assert.match(html, /stopReason=toolUse/);
+  assert.match(html, /outcome=completed/);
+  assert.match(html, /<code>bash<\/code>/);
+  assert.match(html, /hasMoreToolCalls/);
+  assert.match(html, /\(derived\)/);
+  assert.match(html, /resends the full history/);
+});
+
+test("loop decision with zero tools but an extension continue note", () => {
+  const { html } = render(turn(0, {
+    message: { stopReason: "stop" },
+    toolResults: [],
+    outcome: "completed",
+    continue: true,
+  }));
+  assert.match(html, /an extension asked pi to keep going/);
+  assert.match(html, /stopReason=stop/);
+});
+
+test("loop decision with no tools and no continue ends the loop", () => {
+  const { html } = render(turn(0, {
+    message: { stopReason: "stop" },
+    toolResults: [],
+    outcome: "completed",
+    continue: false,
+  }));
+  assert.match(html, /no tool calls/);
+  assert.match(html, /agent loop ends/);
+});
+
+test("loop decision with a missing stopReason shows ?", () => {
+  const { html } = render(turn(0, { toolResults: [], outcome: "completed", continue: false }));
+  assert.match(html, /stopReason=\?/);
+});
+
+// ---- Context → wire payload conversion view ----
+
+const ctx = (seq, messages) => ({ phase: "first", seq, t: seq, event: "context", data: { messages } });
+const cws = (seq, messages) => ({ phase: "first", seq, t: seq, event: "context_with_system", data: { messages } });
+const req = (seq, payload) => ({ phase: "first", seq, t: seq, event: "before_provider_request", data: { payload } });
+
+test("conversion view notes when the system message is added after context", () => {
+  const { html } = render([
+    ctx(0, [{ role: "user", content: [{ type: "text", text: "hi" }] }]),
+    cws(1, [{ role: "system", content: "sys" }, { role: "user", content: "hi" }]),
+    req(2, { messages: [{ role: "system", content: "sys" }, { role: "user", content: "hi" }] }),
+  ]);
+  assert.match(html, /class="section conversion"/);
+  assert.match(html, /system message was added after <code>context<\/code>/);
+});
+
+test("conversion view annotates toolResult→tool, toolCall→tool_calls, thinking→reasoning_content", () => {
+  const { html } = render([
+    ctx(0, [
+      { role: "user", content: [{ type: "text", text: "hi" }] },
+      { role: "toolResult", toolCallId: "c1", toolName: "bash", content: [{ type: "text", text: "out" }] },
+    ]),
+    cws(1, [
+      { role: "system", content: "sys" },
+      { role: "user", content: "hi" },
+      { role: "toolResult", toolCallId: "c1", toolName: "bash", content: [{ type: "text", text: "out" }] },
+    ]),
+    req(2, { messages: [
+      { role: "system", content: "sys" },
+      { role: "user", content: "hi" },
+      { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "bash", arguments: "{}" } }], reasoning_content: "thinking here" },
+      { role: "tool", tool_call_id: "c1", content: "out" },
+    ] }),
+  ]);
+  assert.match(html, /toolResult<\/code> message became the wire role <code>tool<\/code> \(toolCallId=c1\)/);
+  assert.match(html, /toolCall<\/code> content became <code>tool_calls\[\]<\/code> \(<code>bash<\/code>\)/);
+  assert.match(html, /thinking<\/code> content became <code>reasoning_content<\/code>/);
+});
+
+test("conversion view renders not-captured notes when context events are absent", () => {
+  const { html } = render([req(0, { messages: [{ role: "user", content: "hi" }] })]);
+  assert.match(html, /<code>context<\/code> <span class="meta">not captured<\/span>/);
+  assert.match(html, /<code>context_with_system<\/code> <span class="meta">not captured<\/span>/);
+  assert.doesNotMatch(html, /system message was added after/);
+});
+
+test("committed lab pages show conversion views and loop narration", () => {
+  const lab1 = render(load("labs/01-the-loop/trace.jsonl")).html;
+  const ponytail = render(load("labs/case-ponytail/trace.jsonl")).html;
+  for (const html of [lab1, ponytail]) {
+    assert.ok(html.match(/class="section conversion"/g).length >= 2, "lab has at least two conversion views");
+  }
+  assert.match(lab1, /stopReason=toolUse/);
+  assert.match(lab1, /stopReason=stop/);
+  assert.match(lab1, /toolResult<\/code> message became the wire role <code>tool<\/code> \(toolCallId=/);
+  assert.match(lab1, /toolCall<\/code> content became <code>tool_calls\[\]<\/code> \(<code>bash<\/code>\)/);
+});

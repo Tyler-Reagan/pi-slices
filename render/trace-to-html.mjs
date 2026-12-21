@@ -232,10 +232,10 @@ function scenarioBody(records, meta = {}) {
     }
   };
 
-  // The context_with_system event just before a request, for the system message sections.
-  const cwsFor = (e) => {
+  // The nearest earlier event of `name` (by seq), returning effective data (after extensions).
+  const priorEvent = (name, e) => {
     let best = null;
-    for (const x of events) if (x.event === "context_with_system" && x.seq < e.seq && (!best || x.seq > best.seq)) best = x;
+    for (const x of events) if (x.event === name && x.seq < e.seq && (!best || x.seq > best.seq)) best = x;
     return best ? (pairOf(best)?.data ?? best.data) : null;
   };
   const toolSource = (n) => tools.find((t) => t.name === n)?.source ?? "?";
@@ -272,10 +272,45 @@ function scenarioBody(records, meta = {}) {
     return t.replace(/\s+/g, " ").slice(0, 64);
   };
 
+  const conversionView = (e, payload) => {
+    const msgs = payload.messages ?? [];
+    const ctx = priorEvent("context", e);
+    const cws = priorEvent("context_with_system", e);
+    const ctxMsgs = ctx?.messages ?? [];
+    const cwsMsgs = cws?.messages ?? [];
+    const row = (label, data, captured) => captured
+      ? `<div class="ctx-row"><code>${esc(label)}</code> <span class="meta">${data.length} message(s)</span><div class="mchips">${roleChips(data)}</div></div>`
+      : `<div class="ctx-row"><code>${esc(label)}</code> <span class="meta">not captured</span></div>`;
+    const hasSystem = (list) => list.some((m) => m.role === "system");
+    const notes = [];
+    if (!hasSystem(ctxMsgs) && (hasSystem(cwsMsgs) || hasSystem(msgs))) {
+      notes.push("the system message was added after <code>context</code> — <code>context</code> never sees it.");
+    }
+    for (const m of msgs) {
+      if (m.role === "tool") {
+        const id = m.tool_call_id ?? m.toolCallId;
+        notes.push(`pi's <code>toolResult</code> message became the wire role <code>tool</code>${id ? ` (toolCallId=${esc(id)})` : ""}.`);
+      }
+      if (m.role === "assistant" && m.tool_calls?.length) {
+        const fns = m.tool_calls.map((c) => `<code>${esc(c.function?.name ?? "?")}</code>`).join(", ");
+        notes.push(`the assistant's <code>toolCall</code> content became <code>tool_calls[]</code> (${fns}).`);
+      }
+      if (m.reasoning_content) {
+        notes.push("<code>thinking</code> content became <code>reasoning_content</code>.");
+      }
+    }
+    const notesHtml = notes.length ? `<ul class="conv-notes">${notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
+    return `<details class="section conversion"><summary>context → wire payload</summary>
+  ${row("context", ctxMsgs, !!ctx)}
+  ${row("context_with_system", cwsMsgs, !!cws)}
+  ${row("payload.messages", msgs, true)}
+  ${notesHtml}</details>`;
+  };
+
   const requestVisual = (evs) => evs.map((e) => {
     const pair = pairOf(e);
     const payload = (pair ?? e).data.payload ?? {};
-    const cws = cwsFor(e);
+    const cws = priorEvent("context_with_system", e);
     requestNo++;
     const msgs = payload.messages ?? [];
     const newFrom = prevCount;
@@ -289,6 +324,7 @@ function scenarioBody(records, meta = {}) {
   <p class="req">Request #${requestNo} — ${msgs.length} message(s) (${newCount} new), ${(payload.tools ?? []).length} tool(s)</p>
   <div class="mchips">${chips}</div>
   <div class="tchips">${toolChips || '<span class="meta">no tools sent</span>'}</div>
+  ${conversionView(e, payload)}
   ${payloadDetails(payload, newFrom, cws)}
 </div>`;
     prevCount = msgs.length;
@@ -367,13 +403,21 @@ function scenarioBody(records, meta = {}) {
   const loopVisual = (evs) => {
     const ends = evs.filter((e) => e.event === "turn_end");
     return ends.map((e) => {
-      const n = e.data.toolResults?.length ?? 0;
-      const cont = e.data.continue;
+      const d = e.data ?? {};
+      const n = d.toolResults?.length ?? 0;
+      const cont = d.continue === true;
+      const stopReason = d.message?.stopReason ?? "?";
+      const fromContent = (d.message?.content ?? []).filter((c) => c.type === "toolCall").map((c) => c.name);
+      const fromResults = (d.toolResults ?? []).map((r) => r.toolName).filter(Boolean);
+      const names = [...new Set(fromContent.length ? fromContent : fromResults)];
+      const via = names.length ? ` via ${names.map((x) => `<code>${esc(x)}</code>`).join(", ")}` : "";
       const decision = n > 0
-        ? `<b>↻ ${n} tool result(s)</b> → hasMoreToolCalls → pi runs another turn and resends the full history plus the new messages.`
-        : cont ? "<b>↻ continue</b> → an extension asked pi to keep going." : "<b>■ no tool calls</b> → hasMoreToolCalls is false → the agent loop ends.";
+        ? `<b>↻ ${n} tool result(s)${via}</b> → hasMoreToolCalls <span class="meta">(derived)</span> → pi runs another turn and resends the full history plus the new messages.`
+        : cont
+          ? "<b>↻ continue</b> → an extension asked pi to keep going, so pi runs another turn even with no tool calls."
+          : "<b>■ no tool calls</b> → hasMoreToolCalls <span class=\"meta\">(derived)</span> is false → the agent loop ends.";
       const extra = n > 0 && cont ? " Extensions also asked to continue." : "";
-      return `<p class="decision">${decision}${extra} <span class="meta">(outcome=${esc(e.data.outcome ?? "?")})</span></p>`;
+      return `<p class="decision">${decision}${extra} <span class="meta">(stopReason=${esc(stopReason)} · outcome=${esc(d.outcome ?? "?")})</span></p>`;
     }).join("");
   };
 
@@ -669,6 +713,7 @@ a{color:#2563eb}
 .ctx-grid{display:flex;flex-direction:column;gap:.4rem}
 .ctx-row{border:1px solid #e2e8f0;border-radius:8px;padding:.4rem .55rem;background:#f8fafc}
 .ctx-row .meta{margin-left:.35rem}
+.conv-notes{margin:.3rem 0 0;padding-left:1.2rem;font-size:13px;color:#334155}
 .decision{margin:.3rem 0;padding:.4rem .6rem;background:#f1f5f9;border-radius:6px;font-size:13.5px}
 .reply{border:1px solid #e2e8f0;border-radius:8px;padding:.45rem .6rem;background:#f8fafc}
 .reply-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}

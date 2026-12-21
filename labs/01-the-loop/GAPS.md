@@ -27,8 +27,8 @@ These did not fire because the run never reached them: `project_trust`, `session
 
 - **System prompt structure.** The system message has `sections` (`preamble, tools, rules, docs, model, cwd`) and a `toolsAdded` field. The page shows only the first 1200 characters of the text.
   - It also doesn't say that the payload's system message is exactly the `systemPrompt` from `before_agent_start`. The comparison run confirmed they match.
-- **`context` never sees the system message.** It received `[user]`, then `[user, assistant, toolResult]`, while the payload has `system` first. That is a core lesson, but the page shows only a role list.
-- **Conversion to the provider's format.** Pi's `toolResult` message becomes `tool`, and the tool-call content becomes `tool_calls` (done by `convertToLlm` plus the provider adapter). The page shows the two forms separately and never links them.
+- **`context` never sees the system message.** It received `[user]`, then `[user, assistant, toolResult]`, while the payload has `system` first. Each request's conversion view now shows this: the system message appears only after `context`, in `context_with_system` and the wire payload.
+- **Conversion to the provider's format.** Pi's `toolResult` message becomes `tool`, and the tool-call content becomes `tool_calls` (done by `convertToLlm` plus the provider adapter). Each request's conversion view now links the two forms (`toolResult → tool`, `toolCall → tool_calls[]`, `thinking → reasoning_content`).
 - **Tool schemas.** The page shows tool names only. It hides the full description and parameter JSON, which is what the model actually reads.
 - **Request settings.** `max_tokens`, `thinking`, `reasoning_effort`, and `stream` are in the payload but not shown.
 - **Reply metadata.**
@@ -40,7 +40,7 @@ These did not fire because the run never reached them: `project_trust`, `session
 
 ## 3. Not captured at all
 
-- **The loop's decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` have no events. The page shows them only through the source excerpts at `turn_end` and `agent_end`. The lab's answer key covers this.
+- **The loop's decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` still have no events. The page now narrates each `turn_end` decision (`stopReason`, tool names, `outcome`) and marks `hasMoreToolCalls` as **derived** — it is read off the tool results and `continue`, not logged. The lab's answer key covers this.
 - **Effects below the hook layer.** The page shows hook-level differences between first and last, but not effects that bypass pi's hooks, such as transport-layer compression.
 - **The session file.** `--no-session` means no session file is written. Session entries appear only inside `agent_before_settle` and `turn_end` (`model_change`, `thinking_level_change`, 5 `message`s), and the tracer captures neither of those fields. This is needed for the session tree chapter.
 - **Provider format.** Only DeepSeek's chat-completions format has been tested. Anthropic and Responses-style payloads put the system prompt and tool results in different places.

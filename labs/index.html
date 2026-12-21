@@ -62,6 +62,7 @@ a{color:#2563eb}
 .ctx-grid{display:flex;flex-direction:column;gap:.4rem}
 .ctx-row{border:1px solid #e2e8f0;border-radius:8px;padding:.4rem .55rem;background:#f8fafc}
 .ctx-row .meta{margin-left:.35rem}
+.conv-notes{margin:.3rem 0 0;padding-left:1.2rem;font-size:13px;color:#334155}
 .decision{margin:.3rem 0;padding:.4rem .6rem;background:#f1f5f9;border-radius:6px;font-size:13.5px}
 .reply{border:1px solid #e2e8f0;border-radius:8px;padding:.45rem .6rem;background:#f8fafc}
 .reply-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
@@ -538,6 +539,11 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   <p class="req">Request #1 — 2 message(s) (2 new), 1 tool(s)</p>
   <div class="mchips"><span class="mchip role-system new"><b>system</b> <span class="mprev">1,997 chars</span></span><span class="mchip role-user new"><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span></div>
   <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="section conversion"><summary>context → wire payload</summary>
+  <div class="ctx-row"><code>context</code> <span class="meta">1 message(s)</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <div class="ctx-row"><code>context_with_system</code> <span class="meta">2 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <div class="ctx-row"><code>payload.messages</code> <span class="meta">2 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b> <span class="mprev">You are a coding assistant running inside pi, a </span></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <ul class="conv-notes"><li>the system message was added after <code>context</code> — <code>context</code> never sees it.</li></ul></details>
   <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
       <div class="msg new"><span class="role">system · new</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
@@ -919,7 +925,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..
     
   </header>
   <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
-  <p class="decision"><b>↻ 1 tool result(s)</b> → hasMoreToolCalls → pi runs another turn and resends the full history plus the new messages. <span class="meta">(outcome=completed)</span></p>
+  <p class="decision"><b>↻ 1 tool result(s) via <code>bash</code></b> → hasMoreToolCalls <span class="meta">(derived)</span> → pi runs another turn and resends the full history plus the new messages. <span class="meta">(stopReason=toolUse · outcome=completed)</span></p>
   
   <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
   <summary><span class="seq">+1ms</span><code>turn_start</code><span class="sum">turnIndex=0</span></summary>
@@ -1712,6 +1718,11 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..
   <p class="req">Request #2 — 4 message(s) (2 new), 1 tool(s)</p>
   <div class="mchips"><span class="mchip role-system "><b>system</b> <span class="mprev">1,997 chars</span></span><span class="mchip role-user "><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span><span class="mchip role-assistant new"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:10})</span></span><span class="mchip role-tool new"><b>tool</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec 21 09:51 . drwx</span></span></div>
   <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="section conversion"><summary>context → wire payload</summary>
+  <div class="ctx-row"><code>context</code> <span class="meta">3 message(s)</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:10})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <div class="ctx-row"><code>context_with_system</code> <span class="meta">4 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:10})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <div class="ctx-row"><code>payload.messages</code> <span class="meta">4 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b> <span class="mprev">You are a coding assistant running inside pi, a </span></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash</span></span><span class="mchip role-tool"><b>tool</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <ul class="conv-notes"><li>the system message was added after <code>context</code> — <code>context</code> never sees it.</li><li>the assistant's <code>toolCall</code> content became <code>tool_calls[]</code> (<code>bash</code>).</li><li>pi's <code>toolResult</code> message became the wire role <code>tool</code> (toolCallId=call_00_ET_Su6cteb9TE3v8KVChn5l5490).</li></ul></details>
   <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
       <div class="msg "><span class="role">system</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
@@ -1975,7 +1986,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..
     
   </header>
   <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
-  <p class="decision"><b>■ no tool calls</b> → hasMoreToolCalls is false → the agent loop ends. <span class="meta">(outcome=completed)</span></p>
+  <p class="decision"><b>■ no tool calls</b> → hasMoreToolCalls <span class="meta">(derived)</span> is false → the agent loop ends. <span class="meta">(stopReason=stop · outcome=completed)</span></p>
   
   <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
   <summary><span class="seq">+1483ms</span><code>turn_start</code><span class="sum">turnIndex=1</span></summary>
@@ -4039,6 +4050,11 @@ Never cut: validation at trust boundaries, error handling that prevents data los
   <p class="req">Request #1 — 2 message(s) (2 new), 1 tool(s)</p>
   <div class="mchips"><span class="mchip role-system new"><b>system</b> <span class="mprev">4,881 chars</span></span><span class="mchip role-user new"><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span></div>
   <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="section conversion"><summary>context → wire payload</summary>
+  <div class="ctx-row"><code>context</code> <span class="meta">1 message(s)</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <div class="ctx-row"><code>context_with_system</code> <span class="meta">2 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <div class="ctx-row"><code>payload.messages</code> <span class="meta">2 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b> <span class="mprev">You are a coding assistant running inside pi, a </span></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div>
+  <ul class="conv-notes"><li>the system message was added after <code>context</code> — <code>context</code> never sees it.</li></ul></details>
   <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
       <div class="msg new"><span class="role">system · new</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
@@ -4460,7 +4476,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..
     
   </header>
   <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
-  <p class="decision"><b>↻ 1 tool result(s)</b> → hasMoreToolCalls → pi runs another turn and resends the full history plus the new messages. <span class="meta">(outcome=completed)</span></p>
+  <p class="decision"><b>↻ 1 tool result(s) via <code>bash</code></b> → hasMoreToolCalls <span class="meta">(derived)</span> → pi runs another turn and resends the full history plus the new messages. <span class="meta">(stopReason=toolUse · outcome=completed)</span></p>
   
   <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
   <summary><span class="seq">+2ms</span><code>turn_start</code><span class="sum">turnIndex=0</span></summary>
@@ -5258,6 +5274,11 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 13:10 ..
   <p class="req">Request #2 — 4 message(s) (2 new), 1 tool(s)</p>
   <div class="mchips"><span class="mchip role-system "><b>system</b> <span class="mprev">4,881 chars</span></span><span class="mchip role-user "><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span><span class="mchip role-assistant new"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-tool new"><b>tool</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec 21 09:51 . drwx</span></span></div>
   <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="section conversion"><summary>context → wire payload</summary>
+  <div class="ctx-row"><code>context</code> <span class="meta">3 message(s)</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <div class="ctx-row"><code>context_with_system</code> <span class="meta">4 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <div class="ctx-row"><code>payload.messages</code> <span class="meta">4 message(s)</span><div class="mchips"><span class="mchip role-system"><b>system</b> <span class="mprev">You are a coding assistant running inside pi, a </span></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash</span></span><span class="mchip role-tool"><b>tool</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div>
+  <ul class="conv-notes"><li>the system message was added after <code>context</code> — <code>context</code> never sees it.</li><li>the assistant's <code>toolCall</code> content became <code>tool_calls[]</code> (<code>bash</code>).</li><li>pi's <code>toolResult</code> message became the wire role <code>tool</code> (toolCallId=call_00_ET_sXZ0BuqSF6eKffn0XeuX7286).</li></ul></details>
   <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
       <div class="msg "><span class="role">system</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
@@ -5561,7 +5582,7 @@ The footer: end with one or two lines: what you skipped or did n… <span class=
     
   </header>
   <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
-  <p class="decision"><b>■ no tool calls</b> → hasMoreToolCalls is false → the agent loop ends. <span class="meta">(outcome=completed)</span></p>
+  <p class="decision"><b>■ no tool calls</b> → hasMoreToolCalls <span class="meta">(derived)</span> is false → the agent loop ends. <span class="meta">(stopReason=stop · outcome=completed)</span></p>
   
   <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
   <summary><span class="seq">+673ms</span><code>turn_start</code><span class="sum">turnIndex=1</span></summary>
