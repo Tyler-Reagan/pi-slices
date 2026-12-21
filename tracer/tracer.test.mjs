@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseTrace, createTraceWriter } from "./format.mjs";
 import { buildCommand, parseArgs, resolveScenario } from "./record.mjs";
+import { compareTraces, diffPaths, effectiveRecords, loadScenarios, parseArgs as parseDiffArgs, resolveInputs, stripVolatile } from "./diff.mjs";
 import { trace } from "./core.ts";
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -414,4 +415,269 @@ test("record CLI passes the binary's version into the trace and warns on cited-v
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const buildDiffTrace = ({ piVersion, loadout, events = [] }) => {
+  const lines = [];
+  const w = createTraceWriter({ append: (l) => lines.push(l), run: "r", cwd: "/cwd", argv: [], startedAt: 0, piVersion });
+  w.header(loadout);
+  for (const [event, firstData, lastData] of events) {
+    w.record("first", event, firstData);
+    w.record("last", event, lastData ?? firstData);
+  }
+  return linesToText(lines);
+};
+
+test("diff effective view uses last per pair else first and excludes loadout", () => {
+  const lines = [];
+  const w = createTraceWriter({ append: (l) => lines.push(l), run: "r", startedAt: 0 });
+  w.header({ tools: [], activeTools: [], commands: [] });
+  w.record("first", "input", { type: "input", text: "first-only" });
+  w.record("first", "context", { type: "context", v: 1 });
+  w.record("last", "context", { type: "context", v: 2 });
+  const eff = effectiveRecords(parseTrace(linesToText(lines)));
+  assert.deepEqual(eff.map((r) => r.event), ["input", "context"]);
+  assert.equal(eff[0].data.text, "first-only");
+  assert.equal(eff[1].data.v, 2);
+});
+
+test("stripVolatile drops timestamp keys recursively", () => {
+  assert.deepEqual(
+    stripVolatile({ a: 1, timestamp: 9, nested: { timestamp: 8, b: 2 }, list: [{ timestamp: 7, c: 3 }] }),
+    { a: 1, nested: { b: 2 }, list: [{ c: 3 }] },
+  );
+});
+
+test("diffPaths reports added, removed, and changed paths deterministically", () => {
+  const out = diffPaths(
+    { z: 1, nested: { x: 2 }, list: [1, 2] },
+    { z: 2, nested: { y: 3 }, list: [1, 2, 3], extra: 4 },
+    "root",
+  );
+  assert.deepEqual(out.map((e) => `${e.path}:${e.kind}`), [
+    "root.extra:added",
+    "root.list[2]:added",
+    "root.nested.x:removed",
+    "root.nested.y:added",
+    "root.z:changed",
+  ]);
+});
+
+test("diff ignores header run/cwd/argv/startedAt and record t and timestamp keys", () => {
+  const make = ({ run, cwd, argv, startedAt, ts }) => {
+    const lines = [];
+    const w = createTraceWriter({ append: (l) => lines.push(l), run, cwd, argv, startedAt });
+    w.header({ tools: [{ name: "bash" }], activeTools: ["bash"], commands: [] });
+    w.record("first", "before_provider_request", { type: "before_provider_request", payload: { model: "m", timestamp: ts } });
+    w.record("last", "before_provider_request", { type: "before_provider_request", payload: { model: "m", timestamp: ts + 1 } });
+    return linesToText(lines);
+  };
+  const a = make({ run: "r1", cwd: "/a", argv: ["-x"], startedAt: 1, ts: 1000 });
+  const b = make({ run: "r2", cwd: "/b", argv: ["-y"], startedAt: 2, ts: 2000 });
+  const res = compareTraces(parseTrace(a), parseTrace(b), "a", "b");
+  assert.equal(res.different, false);
+  assert.ok(res.lines.includes("traces match"));
+});
+
+test("diff reports provider payload path changes with value summaries", () => {
+  const make = (content) => buildDiffTrace({
+    loadout: { tools: [], activeTools: [], commands: [] },
+    events: [["before_provider_request", { type: "before_provider_request", payload: { model: "m", messages: [{ role: "system", content }] } }]],
+  });
+  const res = compareTraces(parseTrace(make("vanilla")), parseTrace(make("ponytail")), "a", "b");
+  assert.equal(res.different, true);
+  const text = res.lines.join("\n");
+  assert.match(text, /payload\.messages\[0\]\.content changed/);
+  assert.match(text, /vanilla/);
+  assert.match(text, /ponytail/);
+});
+
+test("diff reports loadout command changes", () => {
+  const make = (commands) => buildDiffTrace({ loadout: { tools: [], activeTools: [], commands }, events: [] });
+  const res = compareTraces(parseTrace(make([])), parseTrace(make([{ name: "ponytail" }])), "a", "b");
+  assert.equal(res.different, true);
+  const text = res.lines.join("\n");
+  assert.match(text, /commands\[0\] added/);
+  assert.match(text, /ponytail/);
+});
+
+test("diff reports loop stop reason and token changes", () => {
+  const make = (stopReason, totalTokens) => buildDiffTrace({
+    loadout: { tools: [], activeTools: [], commands: [] },
+    events: [["turn_end", { type: "turn_end", turnIndex: 0, message: { stopReason, usage: { totalTokens } }, continue: false, outcome: "completed" }]],
+  });
+  const res = compareTraces(parseTrace(make("toolUse", 976)), parseTrace(make("stop", 1166)), "a", "b");
+  assert.equal(res.different, true);
+  const text = res.lines.join("\n");
+  assert.match(text, /message\.stopReason changed: "toolUse" -> "stop"/);
+  assert.match(text, /message\.usage\.totalTokens changed: 976 -> 1166/);
+});
+
+test("diff reports event order changes at the first divergence", () => {
+  const make = (events) => buildDiffTrace({ loadout: { tools: [], activeTools: [], commands: [] }, events });
+  const a = make([
+    ["input", { type: "input" }],
+    ["context", { type: "context" }],
+    ["turn_end", { type: "turn_end", turnIndex: 0 }],
+  ]);
+  const b = make([
+    ["input", { type: "input" }],
+    ["turn_end", { type: "turn_end", turnIndex: 0 }],
+    ["context", { type: "context" }],
+  ]);
+  const res = compareTraces(parseTrace(a), parseTrace(b), "a", "b");
+  assert.equal(res.different, true);
+  assert.match(res.lines.join("\n"), /first divergence at index 1: context vs turn_end/);
+});
+
+test("diff reports missing and extra event names", () => {
+  const make = (events) => buildDiffTrace({ loadout: { tools: [], activeTools: [], commands: [] }, events });
+  const a = make([["input", { type: "input" }], ["context", { type: "context" }]]);
+  const b = make([["input", { type: "input" }], ["turn_end", { type: "turn_end", turnIndex: 0 }]]);
+  const res = compareTraces(parseTrace(a), parseTrace(b), "a", "b");
+  assert.equal(res.different, true);
+  const text = res.lines.join("\n");
+  assert.match(text, /missing events \(first trace only\): context/);
+  assert.match(text, /extra events \(second trace only\): turn_end/);
+});
+
+test("diff reports added and removed provider request turns", () => {
+  const pr = (n) => ({ type: "before_provider_request", payload: { model: "m", messages: [{ role: "user", content: `turn ${n}` }] } });
+  const make = (turns) => buildDiffTrace({
+    loadout: { tools: [], activeTools: [], commands: [] },
+    events: turns.map((t) => ["before_provider_request", pr(t)]),
+  });
+  const res = compareTraces(parseTrace(make([1])), parseTrace(make([1, 2])), "a", "b");
+  assert.equal(res.different, true);
+  assert.match(res.lines.join("\n"), /turn 1 only in second trace/);
+});
+
+test("diff warns on differing piVersion and shows absent without warning otherwise", () => {
+  const make = (piVersion) => buildDiffTrace({ piVersion, loadout: { tools: [], activeTools: [], commands: [] }, events: [] });
+
+  const differing = compareTraces(parseTrace(make("1.10.0")), parseTrace(make("1.11.0")), "a", "b");
+  assert.equal(differing.different, false);
+  assert.match(differing.lines.join("\n"), /pi versions differ \(1\.10\.0 vs 1\.11\.0\)/);
+  assert.ok(differing.lines.includes("traces match"));
+
+  const absent = compareTraces(parseTrace(make(undefined)), parseTrace(make(undefined)), "a", "b");
+  assert.match(absent.lines.join("\n"), /a piVersion: absent/);
+  assert.match(absent.lines.join("\n"), /b piVersion: absent/);
+  assert.doesNotMatch(absent.lines.join("\n"), /pi versions differ/);
+
+  const oneSided = compareTraces(parseTrace(make("1.10.0")), parseTrace(make(undefined)), "a", "b");
+  assert.match(oneSided.lines.join("\n"), /a piVersion: 1\.10\.0/);
+  assert.match(oneSided.lines.join("\n"), /b piVersion: absent/);
+  assert.doesNotMatch(oneSided.lines.join("\n"), /pi versions differ/);
+});
+
+test("diff of committed vanilla vs ponytail names loadout command and payload/loop changes", () => {
+  const a = parseTrace(readFileSync(root("labs/01-the-loop/trace.jsonl"), "utf8"));
+  const b = parseTrace(readFileSync(root("labs/case-ponytail/trace.jsonl"), "utf8"));
+  const res = compareTraces(a, b, "01-the-loop", "case-ponytail");
+  assert.equal(res.different, true);
+  const text = res.lines.join("\n");
+  assert.match(text, /commands\[0\] added/);
+  assert.match(text, /ponytail/);
+  assert.match(text, /payload\.messages\[0\]\.content changed/);
+  assert.match(text, /message\.usage\.totalTokens changed/);
+  assert.match(text, /\(no differences\)/);
+  assert.doesNotMatch(text, /traces match/);
+});
+
+test("diff parseArgs accepts two positionals plus --manifest and --help", () => {
+  assert.deepEqual(parseDiffArgs(["a", "b"]), { a: "a", b: "b" });
+  assert.deepEqual(parseDiffArgs(["a", "b", "--manifest", "m.json"]), { a: "a", b: "b", manifest: "m.json" });
+  assert.equal(parseDiffArgs(["--help"]).help, true);
+  assert.throws(() => parseDiffArgs([]), /expected two traces/);
+  assert.throws(() => parseDiffArgs(["a"]), /expected two traces/);
+  assert.throws(() => parseDiffArgs(["a", "b", "c"]), /unexpected argument: c/);
+  assert.throws(() => parseDiffArgs(["a", "b", "--manifest"]), /--manifest needs a value/);
+  assert.throws(() => parseDiffArgs(["a", "b", "--bogus"]), /unknown flag: --bogus/);
+});
+
+test("diff loadScenarios treats a missing default as empty and rejects explicit bad manifests", () => {
+  assert.deepEqual(loadScenarios("/nonexistent/scenarios.json", false), []);
+  assert.throws(() => loadScenarios("/nonexistent/scenarios.json", true), /cannot read manifest/);
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-diff-"));
+  try {
+    const notArray = join(dir, "notarray.json");
+    writeFileSync(notArray, "{}");
+    assert.throws(() => loadScenarios(notArray, true), /expected a JSON array/);
+    const badJson = join(dir, "bad.json");
+    writeFileSync(badJson, "{");
+    assert.throws(() => loadScenarios(badJson, true), /invalid manifest/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("diff resolveInputs resolves scenario ids via the manifest and paths otherwise", () => {
+  const inputs = resolveInputs({ a: "01-the-loop", b: "labs/case-ponytail/trace.jsonl" }, root("."));
+  assert.equal(inputs.a.label, "01-the-loop");
+  assert.equal(inputs.a.path, root("labs/01-the-loop/trace.jsonl"));
+  assert.equal(inputs.b.label, "labs/case-ponytail/trace.jsonl");
+  assert.equal(inputs.b.path, root("labs/case-ponytail/trace.jsonl"));
+});
+
+test("diff CLI compares committed scenarios and exits 1 with the report", () => {
+  const r = spawnSync(process.execPath, [root("tracer/diff.mjs"), "01-the-loop", "case-ponytail"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.stderr, "");
+  for (const section of ["metadata:", "loadout:", "provider requests:", "loop:", "events:"]) {
+    assert.match(r.stdout, new RegExp(section));
+  }
+  assert.match(r.stdout, /ponytail/);
+  assert.match(r.stdout, /payload\.messages\[0\]\.content changed/);
+  assert.doesNotMatch(r.stdout, /traces match/);
+});
+
+test("diff CLI reports traces match for a trace compared to itself", () => {
+  const trace = root("labs/01-the-loop/trace.jsonl");
+  const r = spawnSync(process.execPath, [root("tracer/diff.mjs"), trace, trace], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, "");
+  assert.match(r.stdout, /traces match/);
+});
+
+test("diff CLI exits 2 on a missing trace with no stdout report", () => {
+  const r = spawnSync(process.execPath, [root("tracer/diff.mjs"), "missing.jsonl", root("labs/01-the-loop/trace.jsonl")], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /missing\.jsonl/);
+  assert.equal(r.stdout, "");
+});
+
+test("diff CLI exits 2 on an unparseable trace with no stdout report", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-diff-"));
+  try {
+    const bad = join(dir, "bad.jsonl");
+    writeFileSync(bad, "not json\n");
+    const r = spawnSync(process.execPath, [root("tracer/diff.mjs"), bad, root("labs/01-the-loop/trace.jsonl")], { encoding: "utf8" });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /bad\.jsonl/);
+    assert.equal(r.stdout, "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("diff CLI exits 2 on bad arguments", () => {
+  const run = (args) => spawnSync(process.execPath, [root("tracer/diff.mjs"), ...args], { encoding: "utf8" });
+  for (const args of [[], ["only-one"]]) {
+    const r = run(args);
+    assert.equal(r.status, 2, args.join(" "));
+    assert.match(r.stderr, /usage:/);
+    assert.equal(r.stdout, "");
+  }
+  const extra = run(["a", "b", "c"]);
+  assert.equal(extra.status, 2);
+  assert.match(extra.stderr, /unexpected argument: c/);
+  assert.equal(extra.stdout, "");
+});
+
+test("diff CLI exits 2 on an unreadable explicit manifest", () => {
+  const r = spawnSync(process.execPath, [root("tracer/diff.mjs"), "a", "b", "--manifest", "/nonexistent/manifest.json"], { encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /cannot read manifest/);
+  assert.equal(r.stdout, "");
 });

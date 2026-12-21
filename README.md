@@ -58,6 +58,14 @@ node tracer/record.mjs out.jsonl "your prompt" --ext path/to/extension.js --html
 
 Load extensions between `first.ts` and `last.ts`. `-ne -ns -np` disables your installed extensions, skills, and prompt templates so the baseline is vanilla pi. The tracer only sees what passes through hooks; observing listeners, extension state, and transport-layer interception don't appear in the layer. Traces use format v1; traces without a v1 header are rejected.
 
+To diff two traces (or two `labs/scenarios.json` scenario ids) as a plain-text report:
+
+```sh
+node tracer/diff.mjs 01-the-loop case-ponytail
+```
+
+Each argument is a scenario id (from `labs/scenarios.json`) or a path to a `.jsonl` trace. Pass `--manifest path` to use a different manifest. The report prints to stdout only and exits `0` when the traces match, `1` when they differ, and `2` on error.
+
 ## Test
 
 ```sh
