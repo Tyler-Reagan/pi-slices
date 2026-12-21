@@ -41,7 +41,13 @@ const diffPaths = (a, b, path = "", out = []) => {
 };
 
 const textOf = (m) => Array.isArray(m.content)
-  ? m.content.map((c) => c.type === "text" ? c.text : c.type === "thinking" ? `[thinking] ${c.thinking}` : c.type === "toolCall" ? `→ ${c.name}(${JSON.stringify(c.arguments)})` : `[${c.type}]`).join(" ")
+  ? m.content.map((c) => {
+    if (c.type === "text") return c.text;
+    if (c.type === "thinking") return `[thinking] ${c.thinking}`;
+    if (c.type === "toolCall" || c.type === "tool_use") return `→ ${c.name}(${JSON.stringify(c.arguments ?? c.input)})`;
+    if (c.type === "tool_result") return `tool_result ${typeof c.content === "string" ? c.content : JSON.stringify(c.content)}`;
+    return `[${c.type}]`;
+  }).join(" ")
   : String(m.content ?? "");
 
 const fmt = (v) => typeof v === "string" ? v : JSON.stringify(v);
@@ -183,7 +189,7 @@ function scenarioBody(records, meta = {}) {
     if (e.event === "message_end") return messageSummary(d);
     if (e.event === "context" || e.event === "context_with_system") return `${d.messages?.length ?? 0} messages: ${(d.messages ?? []).map((m) => m.role).join(", ")}`;
     if (e.event === "before_agent_start") return `${num(d.systemPrompt?.length ?? 0)} chars`;
-    if (e.event === "before_provider_request") return `${d.payload?.messages?.length ?? 0} messages, ${d.payload?.tools?.length ?? 0} tools`;
+    if (e.event === "before_provider_request") return `${(d.payload?.messages?.length ?? 0) + (d.payload?.system !== undefined ? 1 : 0)} messages, ${d.payload?.tools?.length ?? 0} tools`;
     if (desc?.summary) return pathSummary(d, desc.summary);
     return "";
   };
@@ -242,8 +248,12 @@ function scenarioBody(records, meta = {}) {
   const toolSource = (n) => tools.find((t) => t.name === n)?.source ?? "?";
 
   let requestNo = 0, prevCount = 0;
+  // Anthropic payloads carry the system prompt at top level instead of as messages[0].
+  const wireMsgs = (payload) => payload.system !== undefined
+    ? [{ role: "system", content: payload.system }, ...(payload.messages ?? [])]
+    : (payload.messages ?? []);
   const payloadDetails = (payload, newFrom, cws) => {
-    const msgs = payload.messages ?? [];
+    const msgs = wireMsgs(payload);
     const rows = msgs.map((m, i) => {
       const isNew = i >= newFrom;
       const head = `<span class="role">${esc(m.role)}${isNew ? " · new" : ""}</span>`;
@@ -258,7 +268,7 @@ function scenarioBody(records, meta = {}) {
       const name = t.function?.name ?? t.name, src = toolSource(name);
       return `<details class="section ${src === "builtin" ? "" : "ext"}"><summary><code>${esc(name)}</code> · ${src === "builtin" ? "pi built-in" : "extension: " + esc(src)}</summary><pre>${esc(JSON.stringify(t, null, 2))}</pre></details>`;
     }).join("");
-    const { messages, tools: _t, ...settings } = payload;
+    const { messages, tools: _t, system: _s, ...settings } = payload;
     return `<details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
       ${rows}
       <p class="req">Tool schemas sent (${(payload.tools ?? []).length})</p>${toolRows || "<p class='meta'>none</p>"}
@@ -274,7 +284,7 @@ function scenarioBody(records, meta = {}) {
   };
 
   const conversionView = (e, payload) => {
-    const msgs = payload.messages ?? [];
+    const msgs = wireMsgs(payload);
     const ctx = priorEvent("context", e);
     const cws = priorEvent("context_with_system", e);
     const ctxMsgs = ctx?.messages ?? [];
@@ -287,6 +297,15 @@ function scenarioBody(records, meta = {}) {
     if (!hasSystem(ctxMsgs) && (hasSystem(cwsMsgs) || hasSystem(msgs))) {
       notes.push("the system message was added after <code>context</code> — <code>context</code> never sees it.");
     }
+    const anthropic = payload.system !== undefined;
+    if (anthropic) {
+      notes.push("the system prompt is sent in top-level <code>payload.system</code>; <code>payload.messages</code> carries the conversation turns (Anthropic format).");
+      if ((payload.messages ?? []).some((m) => m.role === "system")) {
+        notes.push("empty system-role entries in <code>payload.messages</code> are provider metadata, not system prompt content.");
+      }
+    }
+    let toolResultBlocks = false, thinkingBlocks = false;
+    const toolUseBlocks = [];
     for (const m of msgs) {
       if (m.role === "tool") {
         const id = m.tool_call_id ?? m.toolCallId;
@@ -299,12 +318,29 @@ function scenarioBody(records, meta = {}) {
       if (m.reasoning_content) {
         notes.push("<code>thinking</code> content became <code>reasoning_content</code>.");
       }
+      if (Array.isArray(m.content)) {
+        for (const b of m.content) {
+          if (b.type === "tool_result") toolResultBlocks = true;
+          if (b.type === "thinking") thinkingBlocks = true;
+          if (b.type === "tool_use") toolUseBlocks.push(b.name);
+        }
+      }
+    }
+    if (toolResultBlocks) {
+      notes.push("pi's <code>toolResult</code> messages became <code>tool_result</code> blocks inside a <code>user</code> message (Anthropic format).");
+    }
+    if (toolUseBlocks.length) {
+      const fns = toolUseBlocks.map((n) => `<code>${esc(n ?? "?")}</code>`).join(", ");
+      notes.push(`the assistant's <code>toolCall</code> content became <code>tool_use</code> blocks (${fns}).`);
+    }
+    if (thinkingBlocks) {
+      notes.push("<code>thinking</code> content stayed <code>thinking</code> blocks with signatures (Anthropic format).");
     }
     const notesHtml = notes.length ? `<ul class="conv-notes">${notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
     return `<details class="section conversion"><summary>context → wire payload</summary>
   ${row("context", ctxMsgs, !!ctx)}
   ${row("context_with_system", cwsMsgs, !!cws)}
-  ${row("payload.messages", msgs, true)}
+  ${row(payload.system !== undefined ? "payload.system + messages" : "payload.messages", msgs, true)}
   ${notesHtml}</details>`;
   };
 
@@ -313,7 +349,7 @@ function scenarioBody(records, meta = {}) {
     const payload = (pair ?? e).data.payload ?? {};
     const cws = priorEvent("context_with_system", e);
     requestNo++;
-    const msgs = payload.messages ?? [];
+    const msgs = wireMsgs(payload);
     const newFrom = prevCount;
     const newCount = Math.max(0, msgs.length - newFrom);
     const chips = msgs.map((m, i) => `<span class="mchip role-${esc(m.role)} ${i >= newFrom ? "new" : ""}"><b>${esc(m.role)}</b>${` <span class="mprev">${esc(payloadPreview(m))}</span>`}</span>`).join("");

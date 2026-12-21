@@ -213,6 +213,37 @@ test("resolveScenario validates record.discovery", () => {
   }
 });
 
+test("resolveScenario validates record.model", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const manifest = [
+      { id: "ok", trace: "t.jsonl", record: { prompt: "hi", model: "opencode-go/claude-haiku-5-5" } },
+      { id: "none", trace: "t.jsonl", record: { prompt: "hi" } },
+      { id: "empty", trace: "t.jsonl", record: { prompt: "hi", model: "" } },
+      { id: "blank", trace: "t.jsonl", record: { prompt: "hi", model: "  " } },
+      { id: "num", trace: "t.jsonl", record: { prompt: "hi", model: 7 } },
+    ];
+    assert.equal(resolveScenario(manifest, "ok", dir).model, "opencode-go/claude-haiku-5-5");
+    assert.equal(resolveScenario(manifest, "none", dir).model, undefined);
+    assert.throws(() => resolveScenario(manifest, "empty", dir), /record\.model/);
+    assert.throws(() => resolveScenario(manifest, "blank", dir), /record\.model/);
+    assert.throws(() => resolveScenario(manifest, "num", dir), /record\.model/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("buildCommand passes live --model before extensions and lets replay own the model", () => {
+  const live = buildCommand({ outPath: "trace.jsonl", prompt: "hi", dir: "/repo/tracer", model: "opencode-go/claude-haiku-5-5" });
+  const mi = live.args.indexOf("--model");
+  assert.equal(live.args[mi + 1], "opencode-go/claude-haiku-5-5");
+  assert.ok(mi < live.args.indexOf("/repo/tracer/first.ts"));
+  const replay = { path: "/fx.json", provider: "deepseek", model: "deepseek-flash", api: "openai-completions" };
+  const replayed = buildCommand({ outPath: "trace.jsonl", prompt: "hi", dir: "/repo/tracer", model: "opencode-go/claude-haiku-5-5", replay });
+  assert.equal(replayed.args.filter((a) => a === "--model").length, 1);
+  assert.equal(replayed.args[replayed.args.indexOf("--model") + 1], "deepseek/deepseek-flash");
+});
+
 test("record CLI creates the HTML parent directory and renders", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
   try {
@@ -1124,6 +1155,7 @@ copyFileSync(process.env.FAKE_TRACE, process.env.PI_TRACE);
     assert.equal(liveCall.piReplay, null);
     assert.ok(!liveCall.argv.includes(root("tracer/replay.ts")));
     assert.ok(!liveCall.argv.includes("--offline"));
+    assert.ok(!liveCall.argv.includes("--model"));
     assert.equal(liveCall.argv[liveCall.argv.indexOf("-p") + 1], "hello a");
 
     const overrideFx = join(dir, "override.json");
@@ -1134,6 +1166,54 @@ copyFileSync(process.env.FAKE_TRACE, process.env.PI_TRACE);
     const [overrideCall] = readFileSync(log3, "utf8").trim().split("\n").map(JSON.parse);
     assert.equal(overrideCall.piReplay, overrideFx);
     assert.equal(overrideCall.argv[overrideCall.argv.indexOf("--model") + 1], "p/m");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("record CLI passes record.model to live runs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    const manifest = [
+      { id: "a", trace: "a/trace.jsonl", record: { cwd: ".", prompt: "hello", model: "opencode-go/claude-haiku-5-5" } },
+    ];
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const logPath = join(dir, "log.jsonl");
+    const r = spawnSync(process.execPath, [root("tracer/record.mjs"), "--scenario", "a", "--manifest", manifestPath, "--pi", fakePi, "--live"], {
+      encoding: "utf8",
+      env: { ...process.env, FAKE_LOG: logPath, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const [call] = readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse);
+    assert.equal(call.argv[call.argv.indexOf("--model") + 1], "opencode-go/claude-haiku-5-5");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("record CLI rejects a scenario model that disagrees with its replay fixture", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const fakePi = join(dir, "fake-pi.mjs");
+    writeLoggingFakePi(fakePi);
+    const replayFx = join(dir, "replay.json");
+    writeFileSync(replayFx, JSON.stringify({ provider: "deepseek", model: "deepseek-flash", api: "openai-completions", turns: [{}] }));
+    const manifest = [
+      { id: "a", trace: "a/trace.jsonl", record: { cwd: ".", prompt: "hello", model: "opencode-go/claude-haiku-5-5", replay: "replay.json" } },
+    ];
+    const manifestPath = join(dir, "scenarios.json");
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const logPath = join(dir, "log.jsonl");
+    const r = spawnSync(process.execPath, [root("tracer/record.mjs"), "--scenario", "a", "--manifest", manifestPath, "--pi", fakePi], {
+      encoding: "utf8",
+      env: { ...process.env, FAKE_LOG: logPath, FAKE_TRACE: root("labs/01-the-loop/trace.jsonl") },
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /does not match replay fixture model deepseek\/deepseek-flash/);
+    assert.equal(existsSync(logPath), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

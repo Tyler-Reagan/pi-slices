@@ -98,11 +98,15 @@ export function resolveScenario(manifest, id, manifestDir) {
   if (rec.replay !== undefined && (typeof rec.replay !== "string" || !rec.replay)) {
     throw new Error(`scenario ${id} has invalid record.replay`);
   }
+  if (rec.model !== undefined && (typeof rec.model !== "string" || !rec.model.trim())) {
+    throw new Error(`scenario ${id} has invalid record.model`);
+  }
   return {
     id,
     prompt: rec.prompt,
     cwd: resolve(base, rec.cwd ?? "."),
     tools: rec.tools ?? "bash",
+    model: rec.model,
     discovery: rec.discovery === true,
     extensions: exts.map((e) => resolve(base, expandHome(e))),
     trace,
@@ -112,9 +116,10 @@ export function resolveScenario(manifest, id, manifestDir) {
   };
 }
 
-export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", pi = "pi", dir = tracerDir, discovery = false, replay }) {
+export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", model, pi = "pi", dir = tracerDir, discovery = false, replay }) {
   const args = discovery ? ["-ne", "-a", "--no-session"] : ["-ne", "-ns", "-np", "-nc", "--no-session"];
   if (tools) args.push("--tools", tools);
+  if (!replay && model) args.push("--model", model);
   args.push("-e", join(dir, "first.ts"));
   if (replay) args.push("-e", join(dir, "replay.ts"));
   for (const ext of extensions) args.push("-e", resolve(ext));
@@ -292,7 +297,10 @@ function main() {
         const tools = opts.tools !== undefined ? opts.tools : sc.tools;
         const replayPath = opts.live ? undefined : (opts.replay !== undefined ? resolve(opts.replay) : sc.replay);
         const replay = replayPath ? readReplayFixture(replayPath) : undefined;
-        recordRun({ ...opts, tools, discovery: sc.discovery }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd, replay);
+        if (replay && sc.model && sc.model !== `${replay.provider}/${replay.model}`) {
+          throw fail(`scenario ${sc.id} record.model ${sc.model} does not match replay fixture model ${replay.provider}/${replay.model}`, 1);
+        }
+        recordRun({ ...opts, tools, model: sc.model, discovery: sc.discovery }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd, replay);
         renderPage(sc.trace, sc.html);
       }
       const explorer = join(dirname(manifestPath), "index.html");

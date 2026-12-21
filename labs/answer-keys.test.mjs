@@ -288,6 +288,88 @@ test("case-ponytail matches the extension answer key", () => {
   }
 });
 
+test("03-anthropic-wire matches the answer key", () => {
+  const lab = "03-anthropic-wire";
+  const at = (fact) => `${lab}: ${fact}`;
+  const { meta, records } = loadLab(lab);
+  assertBashOnlyLoadout(at, meta);
+
+  const requests = effective(records, "before_provider_request");
+  assert.equal(requests.length, 2, at("expected 2 provider requests"));
+  const assistantMessages = effective(records, "message_end")
+    .filter((r) => r.data.message?.role === "assistant")
+    .map((r) => r.data.message);
+  assert.equal(assistantMessages.length, 2, at("expected 2 assistant messages"));
+  for (const message of assistantMessages) {
+    assert.equal(message.provider, "opencode-go", at("expected provider opencode-go"));
+    assert.equal(message.model, "claude-haiku-5-5", at("expected model claude-haiku-5-5"));
+    assert.equal(message.api, "anthropic-messages", at("expected api anthropic-messages"));
+  }
+  assert.deepEqual(
+    assistantMessages.map((m) => m.stopReason),
+    ["toolUse", "stop"],
+    at("expected turn stop reasons toolUse then stop"),
+  );
+  assert.deepEqual(
+    assistantMessages[0].content.map((b) => b.type),
+    ["toolCall"],
+    at("expected canonical assistant content to stay pi toolCall"),
+  );
+  assert.equal(
+    assistantMessages[0].content[0].name,
+    "bash",
+    at("expected canonical assistant toolCall to be bash"),
+  );
+
+  const bas = effective(records, "before_agent_start")[0];
+  const payloads = requests.map((r) => r.data.payload);
+  for (const [i, payload] of payloads.entries()) {
+    assert.equal(payload.model, "claude-haiku-5-5", at(`request ${i + 1} model`));
+    assert.ok(Array.isArray(payload.system), at(`request ${i + 1} should have top-level system blocks`));
+    const systemText = payload.system.map((b) => b.text ?? "").join("");
+    assert.equal(systemText, bas.data.systemPrompt, at(`request ${i + 1} top-level system should equal before_agent_start.systemPrompt`));
+    assert.ok(
+      payload.messages.every((m) => m.role !== "system" || !m.content?.length),
+      at(`request ${i + 1} messages should not carry the system prompt`),
+    );
+    assert.deepEqual(toolNames(payload), ["bash"], at(`request ${i + 1} tools should be bash only`));
+    assert.ok(payload.tools[0].input_schema, at(`request ${i + 1} tool should use input_schema`));
+    assert.ok(
+      payload.messages.every((m) => !m.tool_calls && m.role !== "tool" && !m.reasoning_content),
+      at(`request ${i + 1} should not use OpenAI-shaped wire fields`),
+    );
+  }
+
+  const secondToolUse = payloads[1].messages
+    .flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+    .find((b) => b.type === "tool_use");
+  assert.ok(secondToolUse, at("request 2 should contain a tool_use block"));
+  assert.equal(secondToolUse.name, "bash", at("expected tool_use name bash"));
+  assert.equal(
+    secondToolUse.id,
+    assistantMessages[0].content[0].id,
+    at("expected tool_use id to match the canonical toolCall id"),
+  );
+  const toolResult = payloads[1].messages
+    .flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+    .find((b) => b.type === "tool_result");
+  assert.ok(toolResult, at("request 2 should contain a tool_result block"));
+  assert.equal(toolResult.tool_use_id, secondToolUse.id, at("expected tool_result tool_use_id to match tool_use id"));
+  assert.match(toolResult.content, /a\.txt/, at("expected tool_result to carry the bash output"));
+
+  const contexts = effective(records, "context");
+  assert.deepEqual(
+    contexts.map((r) => messageRoles(r.data.messages)),
+    [["user"], ["user", "assistant", "toolResult"]],
+    at("expected canonical context to stay pi messages"),
+  );
+  assert.equal(
+    contexts[1].data.messages[1].content[0].type,
+    "toolCall",
+    at("expected canonical assistant content to stay toolCall"),
+  );
+});
+
 test("02-discovery matches the answer key", () => {
   const lab = "02-discovery";
   const at = (fact) => `${lab}: ${fact}`;

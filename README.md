@@ -2,7 +2,7 @@
 
 Visual explanations of how the pi coding agent harness works, and of what extensions change.
 
-Open [`labs/index.html`](labs/index.html) in a browser. It has three recorded scenarios: vanilla pi, ponytail, and discovery. There is no server or build step.
+Open [`labs/index.html`](labs/index.html) in a browser. It has four recorded scenarios: vanilla pi, ponytail, discovery, and Anthropic wire format. There is no server or build step.
 
 Each scenario shows the same harness map:
 
@@ -22,6 +22,7 @@ At every step the page explains the concept, shows what the recorded run actuall
 - `labs/01-the-loop/` — vanilla pi, one bash call, two requests.
 - `labs/case-ponytail/` — same prompt with the ponytail extension loaded; it adds a `ponytail` system prompt section and seven commands.
 - `labs/02-discovery/` — the `/brief` prompt template expands, and pi discovers `AGENTS.md`, a project skill, and a prompt template before the run starts.
+- `labs/03-anthropic-wire/` — the lab 1 prompt through `opencode-go/claude-haiku-5-5` (Anthropic messages): top-level `system`, `tool_use`/`tool_result` blocks, and unchanged canonical context.
 - `tracer/` — two pi extensions, `first.ts` and `last.ts`, that log the same hooks on either side of loaded extensions. Differences between the two are the extension layer. `format.mjs` is the compact, lossless trace format (content-addressed blobs plus `same: true` for unchanged last-phase events); `record.mjs` runs a command and renders it.
 - `catalog/events.json` — one catalog of traced hooks and their renderer descriptors. Add a hook here; the tracer and renderer both read it.
 - `render/` — the renderer. `sites/pi-1.10.0.json` cites where pi emits each event. `snapshot/pi-1.10.0/` is the read-only source used for citations.
@@ -38,21 +39,22 @@ node render/trace-to-html.mjs --explorer labs/scenarios.json labs/index.html
 node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trace.html
 node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/trace.html
 node render/trace-to-html.mjs labs/02-discovery/trace.jsonl labs/02-discovery/trace.html
+node render/trace-to-html.mjs labs/03-anthropic-wire/trace.jsonl labs/03-anthropic-wire/trace.html
 ```
 
 To regenerate the lab traces from the repository root:
 
 ```sh
-# both scenarios: trace.jsonl, trace.html, and labs/index.html
+# all scenarios: trace.jsonl, trace.html, and labs/index.html
 node tracer/record.mjs --scenario all
 
 # or just one scenario
 node tracer/record.mjs --scenario 01-the-loop
 ```
 
-Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, extension paths, optional `record.discovery` flag, and a `record.replay` fixture path under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
+Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, extension paths, optional `record.discovery` flag, optional `record.model`, and a `record.replay` fixture path under `record`. `record.model` adds `--model <value>` to live runs; replay uses the fixture's model and fails before spawning if `record.model` disagrees with the fixture's `provider/model`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
 
-By default a scenario **replays offline**: model replies come from the committed `replay.json` fixture, so the run is deterministic and needs no model authentication or network. Pass `--live` to record against the model instead (the answer will differ), or `--replay <path>` to use another fixture. Replay runs pi with `-e tracer/replay.ts --offline --model <provider>/<model>` and sets `PI_REPLAY` to the fixture; live args are unchanged. Replay re-emits the recorded `before_provider_request` payload and assistant messages verbatim — it does not recompute the wire conversion or reproduce chunk timing — and it still runs the real pi loop, tools, and tracer. Build a fixture from a committed trace with `node tracer/extract-replay.mjs labs/<lab>/trace.jsonl`.
+By default a scenario **replays offline**: model replies come from the committed `replay.json` fixture, so the run is deterministic and needs no model authentication or network. Pass `--live` to record against the model instead (the answer will differ; a scenario's `record.model` chooses the model), or `--replay <path>` to use another fixture. Replay runs pi with `-e tracer/replay.ts --offline --model <provider>/<model>` and sets `PI_REPLAY` to the fixture; live runs use the scenario's `record.model` when set. Replay re-emits the recorded `before_provider_request` payload and assistant messages verbatim — it does not recompute the wire conversion or reproduce chunk timing — and it still runs the real pi loop, tools, and tracer. Build a fixture from a committed trace with `node tracer/extract-replay.mjs labs/<lab>/trace.jsonl`.
 
 Requires `pi` on your `PATH`; `--live` also needs an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np -nc --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
 

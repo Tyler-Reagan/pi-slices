@@ -35,7 +35,7 @@ The first/last layer shows hook-level differences only. Effects that bypass pi's
 
 ## 5. Provider formats beyond chat-completions
 
-Only DeepSeek's chat-completions format has been recorded. Anthropic and Responses-style payloads put the system prompt and tool results in different places, and those shapes are untested here. Offline replay replays the recorded DeepSeek payload verbatim, so it does not add other provider formats.
+Two wire formats are now recorded: DeepSeek chat-completions (`01-the-loop`, `case-ponytail`, `02-discovery`) and Anthropic messages (`03-anthropic-wire`, `opencode-go/claude-haiku-5-5`). The Anthropic lab shows the top-level `system` field, `tool_use`/`tool_result` content blocks, and `input_schema` tools; provider-specific empty `system` entries in `messages` are shown as metadata. Responses-style and Google payloads, and other provider-specific variants, are still untested. Offline replay replays each recorded payload verbatim, so it does not recompute provider conversion.
 
 ## 6. Drift
 

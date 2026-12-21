@@ -39,5 +39,19 @@
       "extensions": [],
       "replay": "02-discovery/replay.json"
     }
+  },
+  {
+    "id": "03-anthropic-wire",
+    "name": "Anthropic wire format",
+    "description": "Same prompt and fixture as lab 1, sent through opencode-go/claude-haiku-5-5 (Anthropic messages): top-level system, tool_use/tool_result blocks.",
+    "trace": "03-anthropic-wire/trace.jsonl",
+    "record": {
+      "cwd": "01-the-loop/fixture",
+      "tools": "bash",
+      "prompt": "List the files in this directory using bash, then tell me how many there are.",
+      "model": "opencode-go/claude-haiku-5-5",
+      "extensions": [],
+      "replay": "03-anthropic-wire/replay.json"
+    }
   }
 ]

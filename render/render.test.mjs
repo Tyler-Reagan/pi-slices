@@ -260,6 +260,35 @@ test("conversion view annotates toolResult→tool, toolCall→tool_calls, thinki
   assert.match(html, /thinking<\/code> content became <code>reasoning_content<\/code>/);
 });
 
+test("conversion view handles Anthropic payloads with top-level system and content blocks", () => {
+  const { html } = render([
+    ctx(0, [{ role: "user", content: [{ type: "text", text: "hi" }] }]),
+    cws(1, [
+      { role: "system", content: "sys" },
+      { role: "user", content: [{ type: "text", text: "hi" }] },
+      { role: "assistant", content: [{ type: "thinking", thinking: "hmm" }, { type: "toolCall", id: "t1", name: "count_words", arguments: {} }] },
+      { role: "toolResult", toolCallId: "t1", toolName: "count_words", content: [{ type: "text", text: "3" }] },
+    ]),
+    req(2, {
+      model: "claude-haiku-5-5",
+      max_tokens: 1024,
+      system: [{ type: "text", text: "sys" }],
+      tools: [{ name: "count_words", description: "count", input_schema: { type: "object" } }],
+      messages: [
+        { role: "user", content: [{ type: "text", text: "hi" }] },
+        { role: "assistant", content: [{ type: "thinking", thinking: "hmm", signature: "sig" }, { type: "tool_use", id: "t1", name: "count_words", input: {} }] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "3" }] },
+      ],
+    }),
+  ]);
+  assert.match(html, /system prompt is sent in top-level <code>payload\.system<\/code>/);
+  assert.match(html, /<code>tool_result<\/code> blocks inside a <code>user<\/code> message/);
+  assert.match(html, /<code>tool_use<\/code> blocks \(<code>count_words<\/code>\)/);
+  assert.match(html, /<code>thinking<\/code> content stayed <code>thinking<\/code> blocks/);
+  assert.match(html, /payload\.system \+ messages/);
+  assert.match(html, /<code>count_words<\/code> · extension: \?/);
+});
+
 test("conversion view renders not-captured notes when context events are absent", () => {
   const { html } = render([req(0, { messages: [{ role: "user", content: "hi" }] })]);
   assert.match(html, /<code>context<\/code> <span class="meta">not captured<\/span>/);

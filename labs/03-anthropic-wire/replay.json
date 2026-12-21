@@ -1,0 +1,273 @@
+{
+  "provider": "opencode-go",
+  "model": "claude-haiku-5-5",
+  "api": "anthropic-messages",
+  "turns": [
+    {
+      "request": {
+        "model": "claude-haiku-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "List the files in this directory using bash, then tell me how many there are.",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": [],
+            "output_config": {
+              "effort": "medium"
+            }
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": true,
+        "betas": [
+          "mid-conversation-output-config-2026-07-01",
+          "thinking-binding-controls-2026-08-01"
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n<tools>\n- bash: Execute bash commands (ls, grep, find, etc.)\n\nAdditional tools may be available.\n</tools>\n\n<rules>\n- Use bash for file operations like ls, rg, find\n- You can inspect PI_* environment variables for current model and session details.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>\n\n<docs>\nPi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md\n- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs\n- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>\n\n<model>\nYou are powered by the model Claude Haiku 5.5 (id: claude-haiku-5-5, provider: opencode-go).\n</model>\n\n<cwd>\n/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture\n</cwd>",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "tools": [
+          {
+            "name": "bash",
+            "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+            "eager_input_streaming": true,
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "Shell command to execute"
+                },
+                "timeout": {
+                  "type": "number",
+                  "description": "Timeout in seconds (optional, no default timeout)"
+                }
+              },
+              "required": [
+                "command"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "output_config": {
+          "effort": "low"
+        }
+      },
+      "response": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "toolu_011scoHt7pf2Q3cBsrkDYGKN",
+            "name": "bash",
+            "arguments": {
+              "command": "ls -la"
+            }
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "opencode-go",
+        "model": "claude-haiku-5-5",
+        "usage": {
+          "input": 4,
+          "output": 49,
+          "cacheRead": 0,
+          "cacheWrite": 1292,
+          "totalTokens": 1345,
+          "cost": {
+            "input": 4.0000000000000003e-7,
+            "output": 0.0000245,
+            "cacheRead": 0,
+            "cacheWrite": 0.0001615,
+            "total": 0.0001864,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 0
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1797895967004,
+        "providerThinkingLevel": "medium",
+        "responseId": "msg_011CiFk8sBWr2P5AP4SrTmJ1",
+        "rawStopReason": "tool_use",
+        "durationMs": 691,
+        "thinkingLevel": "medium"
+      }
+    },
+    {
+      "request": {
+        "model": "claude-haiku-5-5",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "List the files in this directory using bash, then tell me how many there are."
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": [],
+            "output_config": {
+              "effort": "medium"
+            }
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "toolu_011scoHt7pf2Q3cBsrkDYGKN",
+                "name": "bash",
+                "input": {
+                  "command": "ls -la"
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "toolu_011scoHt7pf2Q3cBsrkDYGKN",
+                "content": "total 16\ndrwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:51 .\ndrwxr-xr-x@ 8 tylerreagan  staff  256 Dec 21 15:31 ..\n-rw-r--r--@ 1 tylerreagan  staff    6 Dec 21 09:51 a.txt\n-rw-r--r--@ 1 tylerreagan  staff    5 Dec 21 09:51 b.txt\n",
+                "is_error": false,
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": [],
+            "output_config": {
+              "effort": "medium"
+            }
+          }
+        ],
+        "max_tokens": 128000,
+        "stream": true,
+        "betas": [
+          "mid-conversation-output-config-2026-07-01",
+          "thinking-binding-controls-2026-08-01"
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n<tools>\n- bash: Execute bash commands (ls, grep, find, etc.)\n\nAdditional tools may be available.\n</tools>\n\n<rules>\n- Use bash for file operations like ls, rg, find\n- You can inspect PI_* environment variables for current model and session details.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>\n\n<docs>\nPi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md\n- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs\n- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>\n\n<model>\nYou are powered by the model Claude Haiku 5.5 (id: claude-haiku-5-5, provider: opencode-go).\n</model>\n\n<cwd>\n/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture\n</cwd>",
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "tools": [
+          {
+            "name": "bash",
+            "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+            "eager_input_streaming": true,
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "Shell command to execute"
+                },
+                "timeout": {
+                  "type": "number",
+                  "description": "Timeout in seconds (optional, no default timeout)"
+                }
+              },
+              "required": [
+                "command"
+              ]
+            },
+            "cache_control": {
+              "type": "ephemeral"
+            }
+          }
+        ],
+        "thinking": {
+          "type": "adaptive",
+          "display": "summarized",
+          "block_binding": {
+            "prefix_mismatch_behavior": "drop_block"
+          }
+        },
+        "output_config": {
+          "effort": "low"
+        }
+      },
+      "response": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "Two real files show up in that listing once the . and .. entries are set aside, so I'll keep the answer short.\n\n",
+            "thinkingSignature": "CAQSnAYKEAgkGAI4AUIIdGhpbmtpbmcSDI1AN7BVzeHoRgVNQhoMD2jn6Kl6P6eY4RNEIjBVqWw/ND5gU+Wo1kRfaJEkpHxs40S3fMRD/iRQWrU/uCyE7lnuPlXQdPvBot/WAG4quQXKKRuz32rcKvZ6UfYTO9GbHUWjSfOdV3pl5caMpvsasOANpYjEDq+NhYtBQozGjB17DU+ntmzI76NV3XGtCcSvDE4Az8qrfJHM+ZiZGdEZgDa9V1opuCgfNE2/JFfCT27WVgqVByc8DRK2+vhGmr1mil/iMHCE5xWlC2CBB2znI98X06J9BKj32tsnm1R6gpTCazIb9rZwZktb/frz0fDcZgy+LoHsIphFFe6vOQegnLQoEyNVzKPXw2EMeTfqKyX8g5ogP0Fm9XdXatfxkiL6vGWCJSaVE5RjtrW9rJHCMP64BuOyxXQ4HpEnPYPh8MSxGhijbCLzNqjyACtGyRn/2TkOYSro1igF2Cysg+chmRa7qIWSX+kUa8fKOsY0KHThtCbsVrUlYLcpltJVmteaxC0xr3GWTwX0HtV4M7CMHuABpkYJIwZVhozrrTn4UXDvw6YpP8zKh8K/Y5S9dJoVmwoxsHtk/D5Tj89neTofTCz4eB588KwG9eVL015JfoG9pz6gv7Oz1+hoJ5vvl0XajXgmr5ovFILmxn1tcoU1VqldbgTTvUIL6PNWjUAa0SiI9um/stxFlkmi+1ZKVM4c871ocHSsp3nUaGXAPHeOjemz3vndG6pAGyPyIG6HfXyKSNJEfmlCwdaarf59YCZ7u6pp1X9SL9oZ4ZoPSLUoI/H+bED+3zHIbEV7Hhfgs+A/MXq6PQbHtyzMXB977KLUbs19ynfl81jxtYaK6qJGzGdfu5F8iT78KDMZVOsw6y4QoICjj95+7w2j59nZfmVYax8ttRGAz0y1J6lfonKDpBM+v9YyntCOWT4zF5dYAzp4y2gYU6+Oxa8MN+Qm2k9/1kP11n2d9PWvmwyUUE/97fSPzgCts5sw/qr/7jZ90KReBiYc7LZI6uaiJUHiadCpzx+HNfhLVsEIGAE="
+          },
+          {
+            "type": "text",
+            "text": "The directory contains **2 files**: `a.txt` and `b.txt`.\n\nThe `ls -la` output also lists `.` and `..`, but those are directory entries, not files."
+          }
+        ],
+        "api": "anthropic-messages",
+        "provider": "opencode-go",
+        "model": "claude-haiku-5-5",
+        "usage": {
+          "input": 2,
+          "output": 92,
+          "cacheRead": 1292,
+          "cacheWrite": 217,
+          "totalTokens": 1603,
+          "cost": {
+            "input": 2.0000000000000002e-7,
+            "output": 0.000046,
+            "cacheRead": 0.00001292,
+            "cacheWrite": 0.000027125,
+            "total": 0.000086245,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 34
+        },
+        "stopReason": "stop",
+        "timestamp": 1797895967726,
+        "providerThinkingLevel": "medium",
+        "responseId": "msg_011CiFk8uWugYh8rAYVrGRrc",
+        "rawStopReason": "end_turn",
+        "durationMs": 1024,
+        "thinkingLevel": "medium"
+      }
+    }
+  ]
+}
