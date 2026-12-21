@@ -734,16 +734,16 @@ b.txt
 </details>
 <details class="ev g-turn" >
   <summary><span class="seq">+1276ms</span><span class="turn">turn 1</span><code>turn_end</code><span class="sum">toolResults.length=1</span></summary>
-  <p class="why">The turn ends; tool results mean the loop goes around again — <code>agent-loop.ts:296</code></p>
-  <pre class="src"><span class="">  292  				context: currentContext,</span>
-<span class="">  293  				newMessages,</span>
-<span class="">  294  			};</span>
-<span class="">  295  			const decision = await config.finishTurn?.(lastCompletedTurn, signal);</span>
-<span class="hit">  296  			await emit({ type: &quot;turn_end&quot;, message, toolResults });</span>
-<span class="">  297  </span>
-<span class="">  298  			if (decision?.action === &quot;end&quot;) {</span>
-<span class="">  299  				await emit({ type: &quot;agent_end&quot;, messages: newMessages });</span>
-<span class="">  300  				return;</span></pre>
+  <p class="why">The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions) — <code>agent-session.ts:954</code></p>
+  <pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
+<span class="">  951  			const entryId = this._findPersistedMessageEntryId(result);</span>
+<span class="">  952  			return entryId ? [entryId] : [];</span>
+<span class="">  953  		});</span>
+<span class="hit">  954  		const boundary = await this._extensionRunner.emitBoundary(</span>
+<span class="">  955  			{</span>
+<span class="">  956  				type: &quot;turn_end&quot;,</span>
+<span class="">  957  				turnIndex: this._turnIndex,</span>
+<span class="">  958  				message,</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;turn_end&quot;,
@@ -1793,16 +1793,16 @@ Skipped… <span class="meta">stopReason=stop · 1710 tokens (1408 cached) · $0
 </details>
 <details class="ev g-turn" >
   <summary><span class="seq">+2613ms</span><span class="turn">turn 2</span><code>turn_end</code><span class="sum">toolResults.length=0</span></summary>
-  <p class="why">The turn ends; tool results mean the loop goes around again — <code>agent-loop.ts:296</code></p>
-  <pre class="src"><span class="">  292  				context: currentContext,</span>
-<span class="">  293  				newMessages,</span>
-<span class="">  294  			};</span>
-<span class="">  295  			const decision = await config.finishTurn?.(lastCompletedTurn, signal);</span>
-<span class="hit">  296  			await emit({ type: &quot;turn_end&quot;, message, toolResults });</span>
-<span class="">  297  </span>
-<span class="">  298  			if (decision?.action === &quot;end&quot;) {</span>
-<span class="">  299  				await emit({ type: &quot;agent_end&quot;, messages: newMessages });</span>
-<span class="">  300  				return;</span></pre>
+  <p class="why">The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions) — <code>agent-session.ts:954</code></p>
+  <pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
+<span class="">  951  			const entryId = this._findPersistedMessageEntryId(result);</span>
+<span class="">  952  			return entryId ? [entryId] : [];</span>
+<span class="">  953  		});</span>
+<span class="hit">  954  		const boundary = await this._extensionRunner.emitBoundary(</span>
+<span class="">  955  			{</span>
+<span class="">  956  				type: &quot;turn_end&quot;,</span>
+<span class="">  957  				turnIndex: this._turnIndex,</span>
+<span class="">  958  				message,</span></pre>
   
   <details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;turn_end&quot;,

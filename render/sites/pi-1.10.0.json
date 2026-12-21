@@ -22,7 +22,7 @@
     "tool_call": [{ "file": "agent-session.ts", "line": 756, "why": "Extensions can block the call or patch its input" }],
     "tool_result": [{ "file": "agent-session.ts", "line": 778, "why": "Extensions can rewrite the tool result" }],
     "tool_execution_end": [{ "file": "agent-loop.ts", "line": 924, "why": "The tool call is finished" }],
-    "turn_end": [{ "file": "agent-loop.ts", "line": 296, "why": "The turn ends; tool results mean the loop goes around again" }],
+    "turn_end": [{ "file": "agent-session.ts", "line": 954, "why": "The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions)" }],
     "agent_end": [{ "file": "agent-loop.ts", "line": 329, "why": "No tool calls and no queued messages: the loop exits" }],
     "agent_before_settle": [{ "file": "agent-session.ts", "line": 2154, "why": "Last chance for extensions to add entries or ask pi to continue" }],
     "agent_settled": [{ "file": "agent-session.ts", "line": 1172, "why": "Pi will not continue on its own; the session is idle" }],

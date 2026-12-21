@@ -49,16 +49,18 @@ export function render(records) {
   if (!first.length) throw new Error("trace has no 'first' phase records");
   const gaps = { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: !last.length };
 
-  // Pair the nth "first" event of a name with the nth "last" event of that name.
-  const count = (list) => list.reduce((m, e) => (m[e.event] = (m[e.event] ?? 0) + 1, m), {});
+  // Pair the nth "first" event with the nth "last" event of the same key. Tool events key on toolCallId too,
+  // because an extension that blocks a call stops pi before the last tracer sees it.
+  const keyOf = (e) => e.data?.toolCallId ? `${e.event} ${e.data.toolCallId}` : e.event;
+  const count = (list) => list.reduce((m, e) => (m[keyOf(e)] = (m[keyOf(e)] ?? 0) + 1, m), {});
   const firstN = count(first), lastN = count(last);
-  if (last.length) for (const n of new Set([...Object.keys(firstN), ...Object.keys(lastN)])) {
-    if (DESCRIPTORS[n]?.origin !== "tracer" && firstN[n] !== lastN[n]) gaps.unpaired.push(`${n} (${firstN[n] ?? 0} first, ${lastN[n] ?? 0} last)`);
+  if (last.length) for (const k of new Set([...Object.keys(firstN), ...Object.keys(lastN)])) {
+    if (DESCRIPTORS[k]?.origin !== "tracer" && firstN[k] !== lastN[k]) gaps.unpaired.push(`${k} (${firstN[k] ?? 0} first, ${lastN[k] ?? 0} last)`);
   }
-  const lastByName = {};
-  for (const e of last) (lastByName[e.event] ??= []).push(e);
+  const lastByKey = {};
+  for (const e of last) (lastByKey[keyOf(e)] ??= []).push(e);
   const seen = {};
-  const pairOf = (e) => lastByName[e.event]?.[(seen[e.event] = (seen[e.event] ?? -1) + 1)];
+  const pairOf = (e) => { const k = keyOf(e); return lastByKey[k]?.[(seen[k] = (seen[k] ?? -1) + 1)]; };
 
   const loadout = first.find((e) => e.event === "loadout")?.data ?? {};
   const tools = loadout.tools ?? [], commands = loadout.commands ?? [];

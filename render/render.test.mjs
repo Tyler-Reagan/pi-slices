@@ -84,6 +84,13 @@ test("an extension rewriting a message or asking to continue shows a layer", () 
   assert.equal(html.match(/class="ext-layer"/g).length, 2);
 });
 
+test("a blocked tool call doesn't borrow the next call's last record", () => {
+  const call = (phase, seq, id, command) => ({ phase, seq, t: seq, event: "tool_call", data: { toolName: "bash", toolCallId: id, input: { command } } });
+  const { html, gaps } = render([call("first", 0, "a", "rm -rf /"), call("first", 1, "b", "ls"), call("last", 0, "b", "ls")]);
+  assert.doesNotMatch(html, /class="ext-layer"/);
+  assert.deepEqual(gaps.unpaired, ["tool_call a (1 first, 0 last)"]);
+});
+
 test("a count mismatch between first and last is reported", () => {
   const { gaps } = render([
     { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },
