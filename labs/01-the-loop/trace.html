@@ -117,7 +117,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 </details>
 <details class="ev g-loop" >
   <summary><span class="seq">+1ms</span><span class="turn"></span><code>agent_start</code><span class="sum"></span></summary>
-  <p class="why">The low-level loop starts — <code>agent-loop.ts:126</code></p>
+  <p class="why">The low-level loop starts (agent-loop.ts:155 when a run is continued) — <code>agent-loop.ts:126</code></p>
   <pre class="src"><span class="">  122  		...context,</span>
 <span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
 <span class="">  124  	};</span>
@@ -134,7 +134,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 </details>
 <details class="ev g-turn" >
   <summary><span class="seq">+1ms</span><span class="turn">turn 1</span><code>turn_start</code><span class="sum">turnIndex=0</span></summary>
-  <p class="why">The first turn starts right after agent_start — <code>agent-loop.ts:127</code></p>
+  <p class="why">The first turn of a run starts right after agent_start (agent-loop.ts:156 when a run is continued; turnIndex restarts at 0 each run) — <code>agent-loop.ts:127</code></p>
   <pre class="src"><span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
 <span class="">  124  	};</span>
 <span class="">  125  </span>
@@ -153,7 +153,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 </details>
 <details class="ev g-message" >
   <summary><span class="seq">+1ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>system</b> </span></summary>
-  <p class="why">The prompt messages (system + user) are added to the context — <code>agent-loop.ts:130</code></p>
+  <p class="why">The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart) — <code>agent-loop.ts:130</code></p>
   <pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
 <span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
 <span class="">  128  	for (const message of initialMessages) {</span>
@@ -210,7 +210,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 </details>
 <details class="ev g-message" >
   <summary><span class="seq">+2ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>user</b> List the files in this directory using bash, then tell me how many there are.</span></summary>
-  <p class="why">The prompt messages (system + user) are added to the context — <code>agent-loop.ts:130</code></p>
+  <p class="why">The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart) — <code>agent-loop.ts:130</code></p>
   <pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
 <span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
 <span class="">  128  	for (const message of initialMessages) {</span>

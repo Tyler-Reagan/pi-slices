@@ -5,15 +5,15 @@
     "session_start": [{ "file": "agent-session.ts", "line": 3522, "why": "The session starts and extensions are told" }],
     "input": [{ "file": "agent-session.ts", "line": 2182, "why": "Extensions can intercept or rewrite the user's text before anything else" }],
     "before_agent_start": [{ "file": "agent-session.ts", "line": 2066, "why": "Pi builds the system prompt; extensions can add sections or replace it" }],
-    "agent_start": [{ "file": "agent-loop.ts", "line": 126, "why": "The low-level loop starts" }],
+    "agent_start": [{ "file": "agent-loop.ts", "line": 126, "why": "The low-level loop starts (agent-loop.ts:155 when a run is continued)" }],
     "turn_start": [
-      { "when": { "data.turnIndex": 0 }, "file": "agent-loop.ts", "line": 127, "why": "The first turn starts right after agent_start" },
+      { "when": { "data.turnIndex": 0 }, "file": "agent-loop.ts", "line": 127, "why": "The first turn of a run starts right after agent_start (agent-loop.ts:156 when a run is continued; turnIndex restarts at 0 each run)" },
       { "file": "agent-loop.ts", "line": 216, "why": "A later turn starts: the loop came back because there were tool results" }
     ],
     "message_end": [
       { "when": { "data.message.role": "assistant" }, "file": "agent-loop.ts", "line": 464, "why": "The streamed reply is complete and already in the context (line 477 is the non-streamed fallback)" },
       { "when": { "data.message.role": "toolResult" }, "file": "agent-loop.ts", "line": 951, "why": "A tool result message is created and added to the context" },
-      { "file": "agent-loop.ts", "line": 130, "why": "The prompt messages (system + user) are added to the context" }
+      { "file": "agent-loop.ts", "line": 130, "why": "The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart)" }
     ],
     "context": [{ "file": "runner.ts", "line": 1327, "why": "Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431)" }],
     "context_with_system": [{ "file": "runner.ts", "line": 1353, "why": "Extensions see the full transcript, system message included" }],

@@ -30,6 +30,7 @@ test("descriptors use only known keys, and cited files exist", () => {
 test("site rules pick the variant from event data", () => {
   assert.equal(siteFor({ event: "turn_start", data: { turnIndex: 0 } }).line, 127);
   assert.equal(siteFor({ event: "turn_start", data: { turnIndex: 1 } }).line, 216);
+  assert.equal(siteFor({ event: "message_end", data: { message: { role: "assistant" } } }).line, 464);
   assert.equal(siteFor({ event: "message_end", data: { message: { role: "toolResult" } } }).line, 951);
   assert.equal(siteFor({ event: "message_end", data: { message: { role: "user" } } }).line, 130);
 });
