@@ -44,3 +44,7 @@ The `agent-loop.ts` line citations in the lab answer key are not drift-tested; t
 ## 7. Replay re-emits recorded provider payloads
 
 `replay.json` stores each turn's provider request and assistant message from a live trace. Offline replay re-emits them verbatim while still running the real pi loop and tools. So an extension edit to the tool output or `tool_result` hook appears in the new `tool_result`/`context` events, but an edit to the tool schema, prompt, or other provider-visible content does **not** appear in the replayed provider request, and the assistant reply stays the recorded one. Prompt/schema edits need `--live`, then `extract-replay.mjs` to refresh the fixture. Lab 04's exercises walk through this.
+
+## 8. Live reruns are new samples
+
+A `--live` run calls the model afresh and records whatever it returns. Prose and tool choice can vary — for example, lab 04's model could call `bash` instead of `count_words` — so the committed trace, replay fixture, and answer-key assertions may need updating after a live rerun. The committed traces are snapshots, not live reproducibility guarantees. Default offline replay stays deterministic because it reuses the committed fixture.

@@ -102,4 +102,4 @@ From the repository root:
 node tracer/record.mjs --scenario 04-extension-authoring
 ```
 
-This replays offline from [`replay.json`](replay.json) — deterministic, no network or authentication needed — and rewrites `trace.jsonl`, `trace.html`, and `labs/index.html`. Pass `--live` to record against the default model instead. The committed trace was recorded live once with the default `deepseek/deepseek-flash` (2 requests, small cost).
+This replays offline from [`replay.json`](replay.json) — deterministic, no network or authentication needed — and rewrites `trace.jsonl`, `trace.html`, and `labs/index.html`. Pass `--live` to record against the default model instead; a live rerun is a fresh sample, so wording or tool choice may differ and the replay fixture and answer key may need updating. The committed trace was recorded live once with the default `deepseek/deepseek-flash` (2 requests, small cost).
