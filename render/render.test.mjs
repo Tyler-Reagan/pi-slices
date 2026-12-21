@@ -62,6 +62,15 @@ test("an unknown event, a broken view and a missing last phase degrade instead o
   assert.doesNotMatch(html, /class="ext-layer"/);
 });
 
+test("a descriptor naming a view that doesn't exist is caught", () => {
+  DESCRIPTORS.agent_start.view = "mesage";
+  try {
+    const { html, gaps } = render([{ phase: "first", seq: 0, t: 0, event: "agent_start", data: {} }]);
+    assert.equal(gaps.viewErrors, 1);
+    assert.match(html, /no view named &quot;mesage&quot;/);
+  } finally { delete DESCRIPTORS.agent_start.view; }
+});
+
 test("a count mismatch between first and last is reported", () => {
   const { gaps } = render([
     { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },

@@ -4,7 +4,7 @@
 // What to show per event lives in events.json; where pi emits it lives in sites/pi-<version>.json.
 // Unknown events still render, as raw rows marked "unmapped".
 // Usage: node render/trace-to-html.mjs <trace.jsonl> <out.html>
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -161,7 +161,8 @@ export function render(records) {
 </details>`;
     } else {
       try {
-        const view = VIEWS[desc.view] ?? {};
+        const view = desc.view ? VIEWS[desc.view] : {};
+        if (!view) throw new Error(`no view named "${desc.view}"`);
         const site = siteFor(e);
         if (!site) gaps.noSite[e.event] = (gaps.noSite[e.event] ?? 0) + 1;
         const sum = view.summary ? view.summary(e.data) : desc.summary ? pathSummary(e.data, desc.summary) : "";
@@ -245,7 +246,7 @@ The tracer can't see handlers that only observe, or state an extension keeps to 
   return { html, gaps, events: first.length };
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , inPath, outPath] = process.argv;
   if (!inPath || !outPath) throw new Error("usage: node render/trace-to-html.mjs <trace.jsonl> <out.html>");
   const records = readFileSync(inPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
