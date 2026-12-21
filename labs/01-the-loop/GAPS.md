@@ -41,7 +41,7 @@ These did not fire because the run never reached them: `project_trust`, `session
 ## 3. Not captured at all
 
 - **The loop's decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` have no events. The page shows them only through the source excerpts at `turn_end` and `agent_end`. The lab's answer key covers this.
-- **What other extensions change.** The tracer sees each chained value at its own place in the load order, and it records no before/after. Lab 1 runs with no other extensions (`-ne`), so this is fine here. For the case study, though, the page can't show what ponytail changed. That needs a before/after snapshot around each change point (for example, loading the tracer both first and last).
+- **Effects below the hook layer.** The page shows hook-level differences between first and last, but not effects that bypass pi's hooks, such as transport-layer compression.
 - **The session file.** `--no-session` means no session file is written. Session entries appear only inside `agent_before_settle` and `turn_end` (`model_change`, `thinking_level_change`, 5 `message`s), and the tracer captures neither of those fields. This is needed for the session tree chapter.
 - **Provider format.** Only DeepSeek's chat-completions format has been tested. Anthropic and Responses-style payloads put the system prompt and tool results in different places.
 
