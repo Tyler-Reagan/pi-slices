@@ -1,52 +1,43 @@
 # Gaps: what the tracer captures and the page shows, versus what pi does
 
-**Status:** the three suggested fixes at the bottom are done. The tracer now records 18 events plus a `loadout` record (which tools and commands come from pi and which from an extension). Streaming updates are counted rather than logged, and every line has a timestamp. The page shows `stopReason`, tokens and cost, the system prompt split into sections, the full tool schemas, the request settings, and the message roles `context` saw next to the ones the provider got.
+**Status:** the tracer subscribes to all 18 pi events in `catalog/events.json` plus a `loadout` record (which tools and commands come from pi and which from an extension). It runs twice — first and last in load order — so any difference between the two records is drawn as a separate purple extension layer, and an extension's work is never shown as pi's (see `../case-ponytail`). Streaming updates are counted (as `streamedUpdates` on `message_end`), not logged row by row.
 
-The tracer also runs twice now, first and last in load order. Any difference between the two records is drawn as a separate purple extension layer, so an extension's work is never shown as pi's (see `../case-ponytail`).
+The page now shows `stopReason`, tokens and cost, the system prompt split into `sections`, the full tool schemas, the request settings, the message roles `context` saw next to the ones the provider got, the context → wire payload conversion, and a per-turn loop narration marked *derived*. `labs/answer-keys.test.mjs` asserts these facts against the committed traces.
 
-Still open: everything in section 3 except the extension before/after, plus the 21 events that never fired in this run.
+What remains invisible:
 
-The comparison run listened to all 41 extension events pi 1.10.0 declares (`ExtensionAPI.on` in `extensions/types.ts`). It used the same prompt and the same flags as the lab.
+## 1. Loop decisions are not logged
 
-## 1. Events: 11 of 41 captured
+`hasMoreToolCalls`, the follow-up check, and `finishTurn` have no events. The page narrates each `turn_end` decision (`stopReason`, tool results, `continue`) and marks `hasMoreToolCalls` as derived — read off the tool results and `continue`, not logged. The answer key cites pi source (`agent-loop.ts:281,271,311,329`) for what the trace only infers.
 
-| Fired in this run, not captured | Count | Why it matters for teaching |
+## 2. 23 of 41 events are not captured
+
+pi 1.10.0 declares 41 extension events; the tracer records 18. Of the 23 not captured, 7 fired in this run:
+
+| Fired, not captured | Count | Notes |
 |---|---|---|
-| `session_start`, `resources_discover`, `session_shutdown` | 1 each | The run has a start and an end around the loop. Skills and prompts are discovered at `resources_discover`. |
-| `input` | 1 | The first point where an extension can intercept a prompt, before `before_agent_start`. |
-| `message_start` | 5 | Marks the boundaries of each message. |
-| `message_update`, `provider_stream_event` | 79 each | Shows streaming: the reply arrives in pieces. Too noisy to show row by row; one collapsed row per reply would do. |
-| `context_with_system` | 2 | The last hook that can change messages. Unlike `context`, it sees the system message. |
-| `before_provider_headers`, `after_provider_response` | 2 each | The HTTP request and response around the payload: status 200, headers. |
-| `tool_execution_start` / `_update` / `_end` | 1 / 2 / 1 | The tool run itself. `tool_call` and `tool_result` are only the hooks that can change it. |
-| `agent_before_settle` | 1 | The last point where an extension can make pi keep going. It carries the session entries. |
+| `resources_discover` | 1 | Skills and prompts are discovered here. |
+| `message_start` | 5 | Marks each message boundary. |
+| `message_update` | 79 | Streaming deltas; counted, not logged. |
+| `provider_stream_event` | 79 | Transport-level streaming; not captured at all. |
+| `before_provider_headers` | 2 | The HTTP request headers around the payload. |
+| `after_provider_response` | 2 | The HTTP response (status, headers). |
+| `tool_execution_update` | 2 | Mid-tool progress; `tool_execution_start`/`_end` are captured, the update is not. |
 
-These did not fire because the run never reached them: `project_trust`, `session_before_*` (switch, fork, compact, tree), `session_compact*`, `session_tree`, `model_select`, `thinking_level_select`, `user_bash`, `ui_prompt_*`, `cache_warming_decision`, `mcp_servers_change`, `session_info_changed`. They belong to later chapters (session tree, compaction) or are outside this guide's scope.
+The other 16 never fired in this run: `project_trust`, `session_before_switch`, `session_before_fork`, `session_before_compact`, `session_before_tree`, `session_compact`, `session_compact_failed`, `session_tree`, `model_select`, `thinking_level_select`, `user_bash`, `ui_prompt_start`, `ui_prompt_end`, `cache_warming_decision`, `mcp_servers_change`, `session_info_changed`. They belong to later chapters (session tree, compaction) or sit outside this guide's scope.
 
-## 2. Captured, but the page hides it
+## 3. Below the hook layer
 
-- **System prompt structure.** The system message has `sections` (`preamble, tools, rules, docs, model, cwd`) and a `toolsAdded` field. The page shows only the first 1200 characters of the text.
-  - It also doesn't say that the payload's system message is exactly the `systemPrompt` from `before_agent_start`. The comparison run confirmed they match.
-- **`context` never sees the system message.** It received `[user]`, then `[user, assistant, toolResult]`, while the payload has `system` first. Each request's conversion view now shows this: the system message appears only after `context`, in `context_with_system` and the wire payload.
-- **Conversion to the provider's format.** Pi's `toolResult` message becomes `tool`, and the tool-call content becomes `tool_calls` (done by `convertToLlm` plus the provider adapter). Each request's conversion view now links the two forms (`toolResult → tool`, `toolCall → tool_calls[]`, `thinking → reasoning_content`).
-- **Tool schemas.** The page shows tool names only. It hides the full description and parameter JSON, which is what the model actually reads.
-- **Request settings.** `max_tokens`, `thinking`, `reasoning_effort`, and `stream` are in the payload but not shown.
-- **Reply metadata.**
-  - `stopReason` is not shown. It is `toolUse`, then `stop`, and it is the visible reason the loop continues or stops.
-  - Tokens, cost, and cache reads are not shown. Turn 1 used 976 tokens, 768 of them read from cache.
-  - Thinking content is not shown. The turn 2 reply had thinking.
-- **`turn_end` payload.** `toolResults` and `turnIndex` are captured but not shown.
-- **Timing.** Messages have timestamps, but the tracer does not stamp its own events. The page has no idea of latency, such as the time spent waiting on the model.
+The first/last layer shows hook-level differences only. Effects that bypass pi's hooks — transport-layer compression, state an extension keeps to itself, observe-only handlers — are invisible.
 
-## 3. Not captured at all
+## 4. Session file and entries
 
-- **The loop's decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` still have no events. The page now narrates each `turn_end` decision (`stopReason`, tool names, `outcome`) and marks `hasMoreToolCalls` as **derived** — it is read off the tool results and `continue`, not logged. The lab's answer key covers this.
-- **Effects below the hook layer.** The page shows hook-level differences between first and last, but not effects that bypass pi's hooks, such as transport-layer compression.
-- **The session file.** `--no-session` means no session file is written. Session entries appear only inside `agent_before_settle` and `turn_end` (`model_change`, `thinking_level_change`, 5 `message`s), and the tracer captures neither of those fields. This is needed for the session tree chapter.
-- **Provider format.** Only DeepSeek's chat-completions format has been tested. Anthropic and Responses-style payloads put the system prompt and tool results in different places.
+`--no-session` means no session file is written, and the tracer does not record session entries. They appear only inside `agent_before_settle` and `turn_end` fields the tracer does not capture (`entries`). Needed for the session tree chapter.
 
-## Suggested next fixes, smallest first
+## 5. Provider formats beyond chat-completions
 
-1. Add `input`, `context_with_system`, `tool_execution_start`/`_end`, `agent_before_settle`, and `session_start`/`session_shutdown` to the tracer. Leave out the streaming events, or count them instead of logging each one.
-2. On the page: show `stopReason`, tokens/cost, and the full system prompt split into `sections`. Put each `context` message list beside the payload's message list so the system message and role renaming are visible.
-3. Add a timestamp to each trace line.
+Only DeepSeek's chat-completions format has been recorded. Anthropic and Responses-style payloads put the system prompt and tool results in different places, and those shapes are untested here.
+
+## 6. Drift
+
+The `agent-loop.ts` line citations in the lab answer key are not drift-tested; they are verified against the committed pi 1.10.0 snapshot but not re-checked automatically when pi moves.

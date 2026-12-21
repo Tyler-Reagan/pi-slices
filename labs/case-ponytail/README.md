@@ -7,7 +7,7 @@ What the trace shows ponytail doing in this run:
 - **Commands:** registers 7 commands (`/ponytail`, `/ponytail-review`, ...). It adds no tools.
 - **Nothing else changes what the model receives:** there is no change at `input`, `context`, `before_provider_request`, `tool_call` or `tool_result`.
 
-The trace can't show handlers that only observe. Ponytail also listens to `input`, `session_start`, `agent_start`, `agent_end` and `session_tree` to track its mode and status line (`pi-extension/index.js:193-233`). For those, read the source.
+What the trace cannot show here: handlers that only observe, and effects below the hook layer. Ponytail also listens to `input`, `session_start`, `agent_start`, `agent_end` and `session_tree` to track its mode and status line (`pi-extension/index.js:193-233`); for those, read the source. The purple layer records only hook-visible mutations on captured events, so no layer change at `input`, `context`, `before_provider_request`, `tool_call`, or `tool_result` means no such mutation — not that ponytail did nothing. See [`../01-the-loop/GAPS.md`](../01-the-loop/GAPS.md) for the full list.
 
 ## Re-run it yourself
 

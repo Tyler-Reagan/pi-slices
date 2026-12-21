@@ -42,6 +42,16 @@ Open [`trace.html`](trace.html) (rendered from [`trace.jsonl`](trace.jsonl)).
 
 </details>
 
+## What the trace cannot show
+
+The tracer subscribes to 18 pi events plus a `loadout` record. Everything else is invisible, including:
+
+- **Loop decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` are not logged as events. The page's loop narration is derived from `turn_end` data (`stopReason`, tool results, `continue`) and marked *derived*; the answer key cites pi source (`agent-loop.ts:281,271,311,329`) for what the trace only infers.
+- **Below-hook effects.** Anything that bypasses pi's hook layer — or transport-layer changes like compression — is invisible. First and last tracers show only hook-visible mutations on captured events, so the absence of an extension layer does not prove an extension did nothing.
+- **The session file.** This run uses `--no-session`, so no session file is written and session entries/tree are not captured. They appear only inside fields the tracer does not record.
+- **Provider payload shape.** This lab records DeepSeek's chat-completions format. Other providers differ — Anthropic's format, for example, puts the system prompt outside `messages`.
+- **Streaming updates.** They are counted (as `streamedUpdates` on each `message_end`), not logged individually.
+
 ## Re-run it yourself
 
 The run costs one small two-request model call. It checks the answer key against the real harness, and it catches drift when pi moves past 1.10.0.
