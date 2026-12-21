@@ -102,6 +102,19 @@ test("a handled input doesn't borrow the next prompt's last record", () => {
   assert.doesNotMatch(beforeLayer, /hello/);
 });
 
+test("a section an extension adds only on a later prompt is credited to the extension", () => {
+  const bas = (phase, seq, sections) => ({ phase, seq, t: seq, event: "before_agent_start", data: { systemPrompt: "x", systemPromptOptions: { sections } } });
+  const cws = (phase, seq) => ({ phase, seq, t: seq, event: "context_with_system", data: { messages: [{ role: "system", sections: { preamble: "p", memory: "m" } }] } });
+  const req = (phase, seq) => ({ phase, seq, t: seq, event: "before_provider_request", data: { payload: { messages: [{ role: "system", content: "x" }] } } });
+  const { html } = render([
+    bas("first", 0, {}), bas("last", 0, {}),
+    bas("first", 1, {}), bas("last", 1, { memory: "m" }),
+    cws("first", 2), cws("last", 2), req("first", 3), req("last", 3),
+  ]);
+  assert.match(html, /<code>memory<\/code> · added by an extension/);
+  assert.match(html, /<code>preamble<\/code> · pi/);
+});
+
 test("a count mismatch between first and last is reported", () => {
   const { gaps } = render([
     { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },

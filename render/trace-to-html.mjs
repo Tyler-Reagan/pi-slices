@@ -71,8 +71,9 @@ export function render(records) {
   const t0 = first[0].t;
 
   // System prompt sections an extension added at before_agent_start (first = as pi built it, last = after extensions).
-  const basLast = last.find((e) => e.event === "before_agent_start");
-  const extSections = new Set(Object.keys(basLast?.data.systemPromptOptions?.sections ?? {}));
+  // Collected across every prompt, since an extension may add a section only on some of them.
+  const extSections = new Set(last.filter((e) => e.event === "before_agent_start")
+    .flatMap((e) => Object.keys(e.data.systemPromptOptions?.sections ?? {})));
 
   // The system message, split into sections and labelled by who wrote each one.
   const sectionsView = (sections) => Object.entries(sections ?? {}).map(([k, v]) => {
