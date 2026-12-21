@@ -2,9 +2,9 @@ Consumer: /breakdown or /spec. Delete when: this idea ships and is logged, or th
 
 # Seed: Pi Harness Dissection
 
-- **Outcome:** An explorable reference web app that teaches harness engineering by dissecting pi — guided orientation for the order of operations, then free exploration of real pi parts, with interactive visualizations attached to the source.
-- **User:** The author first as the initial learner; also working engineers and pi users who want the foundational understanding needed to write effective extensions and skills.
-- **Why now:** The author uses pi and its ecosystem but cannot yet judge whether a skill set (agent-primitives) is effective or read an extension (ponytail) and see its strengths and weaknesses — they want the grounding to become an effective agent engineer.
-- **Success:** The learner can trace a message end-to-end through real pi code, find where an extension/skill hooks in, predict what the next model request contains after branching/compaction, and critically evaluate an existing extension or skill set well enough to guide its development.
-- **Constraint:** Browser app in this repo; real pi source from a pinned snapshot of the latest release, bundled and advertised in the app; no enforced learning path — parts can be taken out and explored (the Miata approach). Center of gravity: agent loop, context assembly (prompt/skills/tools/compaction), session tree, extension event/registration API, with grounded examples (ponytail / agent-primitives).
-- **Out of scope:** Not a pi user manual; not a live runtime or code-execution sandbox; not provider/auth, TUI rendering, or RPC/JSON plumbing; not a generic build-your-own-agent course; no claim of reaching nicobailon-level mastery.
+- **Outcome:** A field guide that teaches agent and harness engineering fundamentals through a case study of pi 1.10.0: short chapters on real source, one canonical turn map rendered as HTML, and labs checked against a live trace of the harness.
+- **User:** The author first; also engineers and pi users who want enough grounding to write and reason about extensions and skills.
+- **Why now:** The author uses pi and its ecosystem but cannot yet explain how an extension (ponytail) or skill set (agent-primitives) actually changes what the model sees.
+- **Success:** The learner can trace a message through real pi code, name where an extension or skill hooks in, and predict the next model request — then confirm the prediction against a captured payload.
+- **Constraint:** Pinned pi 1.10.0 source with `file:line` citations. Chapters in markdown; the turn map as rendered HTML (prototyped with visual_explainer; own styling later). A small tracer extension captures real payloads for labs. Fundamentals first — every addition must serve grasping them.
+- **Out of scope:** 3D or metaphor-driven UI; a pi user manual; provider/auth, TUI, RPC plumbing; a build-your-own-agent course; critique of extensions (case studies describe mechanics only).
