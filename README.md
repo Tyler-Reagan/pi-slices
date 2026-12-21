@@ -61,5 +61,5 @@ Load extensions between `first.ts` and `last.ts`. `-ne -ns -np` disables your in
 ## Test
 
 ```sh
-node --test render/render.test.mjs tracer/tracer.test.mjs
+node --test render/render.test.mjs tracer/tracer.test.mjs labs/answer-keys.test.mjs
 ```

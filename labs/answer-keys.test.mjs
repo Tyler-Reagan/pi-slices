@@ -1,0 +1,279 @@
+// Run: node --test labs/answer-keys.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseTrace } from "../tracer/format.mjs";
+
+const PI_SECTIONS = ["preamble", "tools", "rules", "docs", "model", "cwd"];
+const PONYTAIL_COMMANDS = [
+  "ponytail",
+  "ponytail-review",
+  "ponytail-audit",
+  "ponytail-gain",
+  "ponytail-debt",
+  "ponytail-help",
+  "ponytail-task-to-pr",
+];
+
+const loadLab = (lab) =>
+  parseTrace(readFileSync(fileURLToPath(new URL(`./${lab}/trace.jsonl`, import.meta.url)), "utf8"));
+
+// Post-extension state: last phase per pair, falling back to first.
+const effective = (records, event) => {
+  const byPair = new Map();
+  for (const r of records) {
+    if (r.event !== event) continue;
+    if (r.phase === "last" || !byPair.has(r.pair)) byPair.set(r.pair, r);
+  }
+  return [...byPair.values()].sort((a, b) => a.seq - b.seq);
+};
+
+const pairs = (records, event) => {
+  const byPair = new Map();
+  for (const r of records) {
+    if (r.event !== event) continue;
+    byPair.set(r.pair, { ...(byPair.get(r.pair) ?? {}), [r.phase]: r });
+  }
+  return [...byPair.values()];
+};
+
+const messageRoles = (messages) => messages.map((m) => m.role);
+const toolNames = (payload) => payload.tools.map((t) => t.function?.name ?? t.name);
+
+function assertLoopShape(at, records) {
+  const requests = effective(records, "before_provider_request");
+  assert.equal(requests.length, 2, at("expected 2 provider requests"));
+
+  const turns = effective(records, "turn_end");
+  assert.equal(turns.length, 2, at("expected 2 turns"));
+
+  assert.deepEqual(
+    requests.map((r) => messageRoles(r.data.payload.messages)),
+    [
+      ["system", "user"],
+      ["system", "user", "assistant", "tool"],
+    ],
+    at("expected request roles [system, user] then [system, user, assistant, tool]"),
+  );
+
+  const contexts = effective(records, "context");
+  assert.deepEqual(
+    contexts.map((r) => messageRoles(r.data.messages)),
+    [
+      ["user"],
+      ["user", "assistant", "toolResult"],
+    ],
+    at("expected context to see no system message: [user] then [user, assistant, toolResult]"),
+  );
+
+  const contextsWithSystem = effective(records, "context_with_system");
+  assert.equal(contextsWithSystem.length, 2, at("expected 2 context_with_system events"));
+  for (const [i, record] of contextsWithSystem.entries()) {
+    const list = messageRoles(record.data.messages);
+    assert.equal(list[0], "system", at(`expected context_with_system ${i + 1} to have system first`));
+    assert.deepEqual(
+      list.slice(1),
+      messageRoles(contexts[i].data.messages),
+      at(`expected context_with_system ${i + 1} to see the same context messages after system`),
+    );
+  }
+
+  const orderedTurns = [...turns].sort((a, b) => a.data.turnIndex - b.data.turnIndex);
+  assert.deepEqual(
+    orderedTurns.map((t) => t.data.turnIndex),
+    [0, 1],
+    at("expected turns 0 and 1"),
+  );
+  assert.deepEqual(
+    orderedTurns.map((t) => t.data.toolResults.length),
+    [1, 0],
+    at("expected 1 tool result in turn 0 and 0 in turn 1"),
+  );
+  assert.deepEqual(
+    orderedTurns.map((t) => t.data.message.stopReason),
+    ["toolUse", "stop"],
+    at("expected turn stop reasons toolUse then stop"),
+  );
+
+  const settled = effective(records, "agent_before_settle");
+  assert.equal(settled.length, 1, at("expected 1 agent_before_settle event"));
+  assert.equal(settled[0].data.outcome, "completed", at("expected agent_before_settle outcome completed"));
+
+  const bas = effective(records, "before_agent_start");
+  assert.equal(bas.length, 1, at("expected 1 before_agent_start event"));
+  for (const [i, request] of requests.entries()) {
+    assert.equal(
+      request.data.payload.messages[0].content,
+      bas[0].data.systemPrompt,
+      at(`expected request ${i + 1} system message to equal before_agent_start.systemPrompt`),
+    );
+  }
+
+  return { requests, contexts, contextsWithSystem, turns: orderedTurns, settled, bas };
+}
+
+function assertBashOnlyLoadout(at, meta) {
+  assert.deepEqual(
+    meta.loadout.tools.map((t) => t.name),
+    ["bash"],
+    at("expected loadout tools to be bash only"),
+  );
+  assert.ok(
+    meta.loadout.tools.every((t) => t.source === "builtin"),
+    at("expected loadout tools to be builtin"),
+  );
+  assert.deepEqual(meta.loadout.activeTools, ["bash"], at("expected activeTools to be bash only"));
+}
+
+test("01-the-loop matches the answer key", () => {
+  const lab = "01-the-loop";
+  const at = (fact) => `${lab}: ${fact}`;
+  const { meta, records } = loadLab(lab);
+  const { requests, contextsWithSystem } = assertLoopShape(at, records);
+
+  assert.deepEqual(
+    toolNames(requests[0].data.payload),
+    ["bash"],
+    at("expected request 1 tools to be bash only"),
+  );
+  assert.deepEqual(
+    toolNames(requests[1].data.payload),
+    ["bash"],
+    at("expected request 2 tools to be bash only"),
+  );
+  assert.deepEqual(
+    requests[1].data.payload.tools,
+    requests[0].data.payload.tools,
+    at("expected tools to match between requests"),
+  );
+  assert.deepEqual(
+    requests[1].data.payload.messages[0],
+    requests[0].data.payload.messages[0],
+    at("expected system message to match between requests"),
+  );
+
+  const [, , assistant, tool] = requests[1].data.payload.messages;
+  const callIds = assistant.tool_calls.map((call) => call.id);
+  assert.equal(callIds.length, 1, at("expected request 2 to contain 1 assistant tool call"));
+  assert.equal(
+    assistant.tool_calls[0].function.name,
+    "bash",
+    at("expected request 2 assistant tool call to be bash"),
+  );
+  assert.deepEqual(
+    callIds,
+    [tool.tool_call_id],
+    at("expected request 2 tool result to match the assistant tool call id"),
+  );
+
+  const systemSections = contextsWithSystem[0].data.messages[0].sections ?? {};
+  assert.deepEqual(
+    Object.keys(systemSections).sort(),
+    [...PI_SECTIONS].sort(),
+    at("expected pi system message to have six sections"),
+  );
+
+  assertBashOnlyLoadout(at, meta);
+  assert.deepEqual(meta.loadout.commands, [], at("expected no extension commands in loadout"));
+});
+
+test("case-ponytail matches the extension answer key", () => {
+  const lab = "case-ponytail";
+  const at = (fact) => `${lab}: ${fact}`;
+  const { meta, records } = loadLab(lab);
+  const { requests, contextsWithSystem } = assertLoopShape(at, records);
+
+  const lab1 = loadLab("01-the-loop");
+  const shape = (trace) => ({
+    prompt: effective(trace.records, "input")[0]?.data.text,
+    requestRoles: effective(trace.records, "before_provider_request").map((r) =>
+      messageRoles(r.data.payload.messages),
+    ),
+    stopReasons: [...effective(trace.records, "turn_end")]
+      .sort((a, b) => a.data.turnIndex - b.data.turnIndex)
+      .map((t) => t.data.message.stopReason),
+  });
+  assert.deepEqual(
+    shape({ records }),
+    shape(lab1),
+    at("expected the same prompt, request roles, and stop reasons as 01-the-loop"),
+  );
+
+  assert.deepEqual(
+    toolNames(requests[0].data.payload),
+    ["bash"],
+    at("expected request 1 tools to remain bash only"),
+  );
+  assert.deepEqual(
+    toolNames(requests[1].data.payload),
+    ["bash"],
+    at("expected request 2 tools to remain bash only"),
+  );
+
+  const basPairs = pairs(records, "before_agent_start");
+  assert.equal(basPairs.length, 1, at("expected 1 before_agent_start pair"));
+  const firstBas = basPairs[0].first?.data;
+  const lastBas = basPairs[0].last?.data;
+  assert.ok(firstBas && lastBas, at("expected first and last before_agent_start records"));
+
+  const added = lastBas.systemPromptOptions?.sections ?? {};
+  assert.ok(
+    typeof added.ponytail === "string" && added.ponytail.length > 0,
+    at("expected last before_agent_start to add a ponytail system prompt section"),
+  );
+  assert.ok(
+    lastBas.systemPrompt.includes(added.ponytail),
+    at("expected last systemPrompt to contain the ponytail section"),
+  );
+  assert.ok(
+    lastBas.systemPrompt.startsWith(firstBas.systemPrompt),
+    at("expected last systemPrompt to preserve all six pi sections from first unchanged"),
+  );
+
+  const systemSections = contextsWithSystem[0].data.messages[0].sections ?? {};
+  assert.deepEqual(
+    Object.keys(systemSections).filter((key) => key !== "ponytail").sort(),
+    [...PI_SECTIONS].sort(),
+    at("expected pi's six system prompt sections to be present"),
+  );
+  assert.ok(
+    typeof systemSections.ponytail === "string" && systemSections.ponytail.length > 0,
+    at("expected system message to include the ponytail section"),
+  );
+
+  assertBashOnlyLoadout(at, meta);
+  assert.deepEqual(
+    meta.loadout.commands.map((c) => c.name).sort(),
+    [...PONYTAIL_COMMANDS].sort(),
+    at("expected exactly the 7 ponytail commands in loadout"),
+  );
+  assert.ok(
+    meta.loadout.commands.every((c) => c.source === "extension"),
+    at("expected all ponytail commands to come from an extension"),
+  );
+
+  for (const event of ["input", "context", "before_provider_request"]) {
+    const eventPairs = pairs(records, event);
+    assert.ok(eventPairs.length > 0, at(`expected ${event} records`));
+    for (const [i, pair] of eventPairs.entries()) {
+      assert.ok(
+        pair.first && pair.last,
+        at(`expected paired first and last records for ${event} ${i + 1}`),
+      );
+      assert.deepEqual(
+        pair.last.data,
+        pair.first.data,
+        at(`expected ${event} ${i + 1} last to equal first`),
+      );
+    }
+  }
+
+  for (const [i, request] of requests.entries()) {
+    assert.equal(
+      request.data.payload.messages[0].content,
+      lastBas.systemPrompt,
+      at(`expected request ${i + 1} system message to equal last before_agent_start.systemPrompt`),
+    );
+  }
+});
