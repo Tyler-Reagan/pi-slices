@@ -1,0 +1,22 @@
+[
+  {
+    "id": "01-the-loop",
+    "name": "Vanilla pi · the loop",
+    "description": "One prompt, one bash call, two model requests. Start here to see the whole harness map with no extension changes.",
+    "trace": "01-the-loop/trace.jsonl"
+  },
+  {
+    "id": "case-ponytail",
+    "name": "Extension · ponytail",
+    "description": "Same prompt and fixture as lab 1, with the ponytail extension loaded. See exactly what it adds to the system prompt and tool loadout.",
+    "extensions": ["ponytail"],
+    "trace": "case-ponytail/trace.jsonl"
+  },
+  {
+    "id": "case-guard",
+    "name": "Extension · guard",
+    "description": "The guard extension blocks rm before it runs and rewrites the ls tool result. See a stopped hook and a rewritten result on the map.",
+    "extensions": ["guard.ts"],
+    "trace": "case-guard/trace.jsonl"
+  }
+]

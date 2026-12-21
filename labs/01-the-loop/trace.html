@@ -1,42 +1,214 @@
-<!doctype html><meta charset="utf-8"><title>pi turn trace</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How the pi harness runs one prompt</title>
 <style>
-body{font:14px/1.4 system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#222}
-code,pre{font:12px/1.35 ui-monospace,monospace}
-table{border-collapse:collapse;margin-bottom:1rem}th{text-align:left;padding-right:1rem;vertical-align:top}
-.ev{border-left:3px solid #ccc;margin:.25rem 0;padding:.2rem .6rem}
-.ev>summary{cursor:pointer;display:flex;gap:.6rem;align-items:baseline}
-.seq{color:#999;width:4rem;text-align:right}.turn{color:#888;width:3.5rem}
-.sum{color:#555;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.meta{color:#777;font-size:12px}
-.g-request{border-color:#c60}.g-tool{border-color:#36a}
-.g-turn{border-color:#999;background:#f6f6f6}
-.g-unmapped{border-color:#777;border-left-style:dashed}
-.badge{font-size:11px;border:1px solid #777;border-radius:3px;padding:0 .3rem;color:#444}
-.banner,.gaps{border:1px solid #bbb;background:#fafafa;padding:.4rem .6rem;margin:.6rem 0}
-.why{margin:.4rem 0;color:#444}
-pre.src{background:#f4f4f4;padding:.5rem;overflow:auto}.hit{background:#fe9;display:inline-block;width:100%}
-.msg{border:1px solid #ddd;margin:.3rem 0;padding:.3rem}.msg.new{border-color:#c60;background:#fff8f0}
-.msg pre,.section pre{white-space:pre-wrap;margin:.2rem 0;max-height:16rem;overflow:auto}.role{font-weight:600}
-.section{margin:.15rem 0 .15rem 1rem}.section.ext>summary{color:#7a2ca0;font-weight:600}
-.ext-layer{margin:.1rem 0 .4rem 2.5rem;padding:.3rem .6rem;border-left:3px solid #7a2ca0;background:#f7f0fb}
-.ext-layer ul{margin:.2rem 0}
-.req{font-weight:600;margin:.6rem 0 .2rem}.raw pre{max-height:20rem;overflow:auto;background:#fafafa}
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,-apple-system,sans-serif;max-width:1120px;margin:0 auto;padding:1.5rem 1rem 4rem;color:#1e293b;background:#fff}
+code,pre{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+h1{font-size:1.7rem;margin:.2rem 0 .3rem}
+a{color:#2563eb}
+.page-head{border-bottom:1px solid #e2e8f0;padding-bottom:1rem;margin-bottom:1rem}
+.lede{max-width:760px;color:#475569;margin:.3rem 0 .7rem}
+.legend{display:flex;flex-wrap:wrap;gap:.8rem;font-size:12px;color:#475569;margin:.5rem 0}
+.legend span{display:inline-flex;align-items:center;gap:.35rem}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #cbd5e1;background:#f8fafc}
+.sw.ext{background:#f7f0fb;border-color:#7a2ca0}
+.sw.hook{background:none;border:none;color:#7a2ca0;font-weight:700;width:auto;height:auto;font-size:11px;font-style:normal}
+.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0 0}
+.scenario-tab{border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;padding:.4rem .85rem;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.scenario-tab.active{background:#7a2ca0;border-color:#7a2ca0;color:#fff}
+.scenario[hidden]{display:none}
+.scenario-head h2{margin:.2rem 0 .2rem;font-size:1.35rem}
+.scenario-head .desc{color:#475569;margin:.2rem 0 .5rem;max-width:780px}
+.stats{display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:12.5px;color:#475569;margin:.4rem 0}
+.stats b{color:#0f172a}
+.ext-summary{border-left:4px solid #7a2ca0;background:#f7f0fb;border-radius:0 8px 8px 0;padding:.5rem .75rem;margin:.6rem 0;font-size:13px}
+.ext-summary p{margin:.25rem 0}
+.ext-summary ul{margin:.3rem 0 0;padding-left:1.2rem}
+.map-wrap{border:1px solid #e2e8f0;border-radius:12px;padding:.75rem 1rem;margin:1rem 0 1.5rem;background:#fbfcfe}
+.map-head{font-size:13px;margin-bottom:.25rem}
+.harness-map{width:100%;height:auto;display:block}
+.map-box{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5}
+.map-box.map-ext{fill:#f7f0fb;stroke:#7a2ca0}
+.map-title{font:600 13px system-ui,sans-serif;fill:#1e293b}
+.map-hook{font:10.5px ui-monospace,monospace;fill:#7a2ca0}
+.map-arrow{stroke:#64748b;stroke-width:1.6;fill:none}
+.map-label{font:11px system-ui,sans-serif;fill:#64748b}
+.map-dot{fill:#7a2ca0}
+.map-caption{font-size:12.5px;color:#64748b;margin:.2rem 0 0}
+.run{display:flex;flex-direction:column;gap:.9rem}
+.turn{display:flex;flex-direction:column;gap:.65rem}
+.turn-head{margin:.7rem 0 0;font-size:1rem}
+.turn-no{display:inline-block;background:#0f172a;color:#fff;border-radius:999px;padding:.15rem .7rem;font-size:12px;letter-spacing:.03em}
+.stage{border:1px solid #e2e8f0;border-left:4px solid #94a3b8;border-radius:0 10px 10px 0;padding:.6rem .85rem;background:#fff}
+.s-input{border-left-color:#0ea5e9}.s-system{border-left-color:#6366f1}.s-context{border-left-color:#0d9488}
+.s-request{border-left-color:#ea580c}.s-model{border-left-color:#2563eb}.s-tools{border-left-color:#0369a1}
+.s-loop{border-left-color:#475569}.s-session,.s-settle,.s-shutdown{border-left-color:#94a3b8}
+.stage-head{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.stage-head h3{margin:0;font-size:15px}
+.step{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#334155;font-size:12px;font-weight:600}
+.hooks{margin-left:auto;color:#7a2ca0;font-size:11px}
+.hooks code{background:#f7f0fb;border-radius:3px;padding:0 .2rem}
+.concept{color:#475569;margin:.35rem 0 .5rem;font-size:13.5px}
+.badge{font-size:11px;border:1px solid #94a3b8;border-radius:999px;padding:.05rem .45rem;color:#334155;white-space:nowrap}
+.ext-badge{border-color:#7a2ca0;color:#7a2ca0;background:#f7f0fb}
+.ext-text{color:#7a2ca0;font-weight:600}
+.prompt{border-left:3px solid #0ea5e9;background:#f0f9ff;margin:.3rem 0;padding:.45rem .65rem;border-radius:0 6px 6px 0;white-space:pre-wrap}
+.mchips,.tchips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}
+.mchip{font-size:12px;border:1px solid #cbd5e1;border-radius:6px;padding:.15rem .45rem;background:#f8fafc;max-width:100%}
+.mchip.new{border-color:#ea580c;background:#fff7ed;box-shadow:inset 0 0 0 1px #fed7aa}
+.mchip .mprev{color:#64748b}
+.mchip b{color:#0f172a;margin-right:.15rem}
+.tchip{font-size:12px;border:1px solid #cbd5e1;border-radius:6px;padding:.15rem .45rem;background:#f8fafc}
+.tchip.ext{border-color:#7a2ca0;background:#f7f0fb}
+.ctx-grid{display:flex;flex-direction:column;gap:.4rem}
+.ctx-row{border:1px solid #e2e8f0;border-radius:8px;padding:.4rem .55rem;background:#f8fafc}
+.ctx-row .meta{margin-left:.35rem}
+.decision{margin:.3rem 0;padding:.4rem .6rem;background:#f1f5f9;border-radius:6px;font-size:13.5px}
+.reply{border:1px solid #e2e8f0;border-radius:8px;padding:.45rem .6rem;background:#f8fafc}
+.reply-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.reply-text,.tool-result,.msg-content{margin:.35rem 0 0;white-space:pre-wrap;max-height:18rem;overflow:auto}
+.toolcall{border:1px solid #e2e8f0;border-radius:8px;padding:.45rem .6rem;margin:.4rem 0;background:#f8fafc}
+.toolcall.blocked{border-color:#7a2ca0;background:#faf6fd}
+.tool-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.tool-head .args{color:#334155}
+.tool-flow{font-size:12px;color:#64748b;margin:.25rem 0}
+.tool-result{background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:.4rem;margin:.2rem 0 0;font-size:12px}
+.status-ok{border-color:#16a34a;color:#166534}
+.status-error,.status-blocked{border-color:#7a2ca0;color:#7a2ca0}
+.stop-toolUse{border-color:#ea580c;color:#c2410c}
+.stop-stop{border-color:#16a34a;color:#166534}
+.msg{border:1px solid #e2e8f0;margin:.3rem 0;padding:.35rem .5rem;border-radius:6px}
+.msg.new{border-color:#ea580c;background:#fff8f0}
+.msg pre,.section pre{white-space:pre-wrap;margin:.2rem 0;max-height:16rem;overflow:auto}
+.role{font-weight:600}
+.section{margin:.2rem 0 .2rem .4rem}
+.section.ext>summary{color:#7a2ca0;font-weight:600}
+.section summary{cursor:pointer}
+.sys-meta{margin:.2rem 0 .4rem;font-size:13.5px}
+.loadout{border-collapse:collapse;font-size:12.5px;margin:.2rem 0}
+.loadout th{text-align:left;padding:.15rem .7rem .15rem 0;color:#64748b;font-weight:600;vertical-align:top;white-space:nowrap}
+.ext-layer{margin:.35rem 0;padding:.4rem .65rem;border-left:3px solid #7a2ca0;background:#f7f0fb;border-radius:0 6px 6px 0;font-size:13px}
+.ext-layer ul{margin:.25rem 0 0;padding-left:1.2rem}
+.evs{margin-top:.4rem}
+.evs>summary{cursor:pointer;font-size:12px;color:#64748b}
+.ev{border-left:3px solid #cbd5e1;margin:.25rem 0;padding:.15rem .55rem}
+.ev>summary{cursor:pointer;display:flex;gap:.55rem;align-items:baseline;flex-wrap:wrap}
+.seq{color:#94a3b8;width:4.5rem;text-align:right;font-size:11px;flex:none}
+.sum{color:#475569;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.meta{color:#64748b;font-size:12px}
+.why{margin:.35rem 0;color:#475569}
+.cite>summary{cursor:pointer;font-size:12px;color:#475569;margin:.25rem 0}
+pre.src{background:#f4f4f4;padding:.5rem;overflow:auto;font-size:11.5px}.hit{background:#fe9;display:inline-block;width:100%}
+.req{font-weight:600;margin:.5rem 0 .2rem}
+.raw pre{max-height:20rem;overflow:auto;background:#fafafa;padding:.4rem;font-size:11px}
+.banner,.gaps{border:1px solid #cbd5e1;background:#fafafa;padding:.45rem .65rem;margin:.7rem 0;border-radius:6px;font-size:13px}
+.gaps ul{margin:.25rem 0 0}
+.foot{margin-top:1.2rem}
 </style>
-<h1>One prompt through pi 1.10.0</h1>
-<p>Grey rows are <b>vanilla pi</b>: the events pi emits, in order, with the source line that emits each one.
-<span style="color:#7a2ca0;font-weight:600">Purple</span> marks the <b>extension layer</b>: anything an extension changed at a hook, or added to the prompt or tool list.
-No purple means this run's extensions changed nothing that pi sends.
-Orange messages are new since the previous model request.
-Dashed rows marked <span class="badge">unmapped</span> are events this page doesn't describe yet; they are not attributed to pi or an extension.</p>
+<header class="page-head">
+  <h1>How the pi harness runs one prompt</h1>
+  <p class="lede">A map of what pi does with one prompt. Follow it in order: pi builds a system prompt, assembles the conversation, sends a request to the model, runs any tool calls, and loops until the model stops. Each step shows what the recorded run actually did, cites the pi 1.10.0 source line that does it, and explains the harness concept behind it. Extension hooks are marked in purple: load an extension and the same map shows what it changed.</p>
+  <div class="legend">
+    <span><i class="sw"></i> pi's own step</span>
+    <span><i class="sw ext"></i> extension layer / changed step</span>
+    <span><i class="sw hook">hook</i> extension hook point</span>
+    <span><i class="mchip new" style="display:inline-block">new</i> message added since the previous request</span>
+  </div>
+</header>
+<article class="scenario">
+  <header class="scenario-head">
+    <h2>One prompt through pi 1.10.0</h2>
+    
+    <div class="stats">
+  <span><b>2,277</b> ms</span><span><b>2</b> turns</span><span><b>2</b> requests</span>
+  <span><b>1</b> tool calls</span><span><b>2,138</b> tokens (1,664 cached)</span><span><b>$0.000262</b></span>
+</div>
+    <div class="ext-summary"><b>Extension layer</b><p>No extension changes captured — this run is vanilla pi plus the tracer.</p></div>
+  </header>
+  
+  <section class="map-wrap">
+    <div class="map-head"><b>The harness map</b> <span class="meta">Click a step to jump to it in the run. Purple labels are extension hooks; a purple step is one an extension changed in this run.</span></div>
+    <svg class="harness-map" viewBox="0 0 920 290" role="img" aria-label="Pi harness flow">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<a href="#stage-input">
+  <rect x="8" y="30" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="76" y="62" text-anchor="middle">Your prompt</text>
+  
+  <text class="map-hook" x="76" y="100" text-anchor="middle">input</text>
+</a>
+<a href="#stage-system">
+  <rect x="172" y="30" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="240" y="62" text-anchor="middle">System prompt</text>
+  
+  <text class="map-hook" x="240" y="100" text-anchor="middle">before_agent_start</text>
+</a>
+<a href="#stage-context">
+  <rect x="336" y="30" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="404" y="62" text-anchor="middle">Context</text>
+  
+  <text class="map-hook" x="404" y="100" text-anchor="middle">context</text><text class="map-hook" x="404" y="112" text-anchor="middle">context_with_system</text>
+</a>
+<a href="#stage-request">
+  <rect x="500" y="30" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="568" y="62" text-anchor="middle">Provider request</text>
+  
+  <text class="map-hook" x="568" y="100" text-anchor="middle">before_provider_request</text>
+</a>
+<a href="#stage-model">
+  <rect x="664" y="30" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="732" y="62" text-anchor="middle">Model</text>
+  
+  <text class="map-hook" x="732" y="100" text-anchor="middle">no rewrite hook</text>
+</a>
+<line x1="144" y1="57" x2="172" y2="57" class="map-arrow" marker-end="url(#arr)"/><line x1="308" y1="57" x2="336" y2="57" class="map-arrow" marker-end="url(#arr)"/><line x1="472" y1="57" x2="500" y2="57" class="map-arrow" marker-end="url(#arr)"/><line x1="636" y1="57" x2="664" y2="57" class="map-arrow" marker-end="url(#arr)"/>
+<a href="#stage-tools">
+  <rect x="664" y="170" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="732" y="202" text-anchor="middle">Run tools</text>
+  
+  <text class="map-hook" x="732" y="240" text-anchor="middle">tool_call</text><text class="map-hook" x="732" y="252" text-anchor="middle">tool_result</text>
+</a>
+<a href="#stage-loop">
+  <rect x="480" y="170" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="548" y="202" text-anchor="middle">Turn end · loop</text>
+  
+  <text class="map-hook" x="548" y="240" text-anchor="middle">turn_end</text><text class="map-hook" x="548" y="252" text-anchor="middle">agent_before_settle</text>
+</a>
+<a href="#stage-settle">
+  <rect x="300" y="170" width="136" height="54" rx="9" class="map-box"/>
+  <text class="map-title" x="368" y="202" text-anchor="middle">Pi settles</text>
+  
+  <text class="map-hook" x="368" y="240" text-anchor="middle">agent_settled</text><text class="map-hook" x="368" y="252" text-anchor="middle">session_shutdown</text>
+</a>
 
-<table>
+<line x1="732" y1="84" x2="732" y2="170" class="map-arrow" marker-end="url(#arr)"/>
+<text class="map-label" x="742" y="130">tool calls</text>
+<path d="M668,84 C668,132 598,132 584,168" class="map-arrow" marker-end="url(#arr)"/>
+<text class="map-label" x="570" y="128" text-anchor="end">no tool calls</text>
+<line x1="664" y1="197" x2="618" y2="197" class="map-arrow" marker-end="url(#arr)"/>
+<text class="map-label" x="642" y="188" text-anchor="middle">results</text>
+<line x1="480" y1="197" x2="438" y2="197" class="map-arrow" marker-end="url(#arr)"/>
+<text class="map-label" x="442" y="188">done</text>
+<path d="M548,170 V140 H468 V90" class="map-arrow" marker-end="url(#arr)"/>
+<text class="map-label" x="464" y="132" text-anchor="end">↻ next turn: the whole history is resent, plus new messages</text>
+</svg>
+    <p class="map-caption">Before the loop, <code>session_start</code> loads tools, commands, skills, and extensions. After it, pi settles and <code>session_shutdown</code> fires. <code>agent_start</code> starts the run.</p>
+  </section>
+  <div class="run"><section class="stage s-session" id="stage-session">
+  <header class="stage-head">
+    <span class="step">1</span>
+    <h3>Session starts</h3>
+    <span class="hooks"><code>session_start</code></span>
+    
+  </header>
+  <p class="concept">Pi starts the session and loads its loadout: built-in tools, commands, skills, and any extensions. Extensions can observe startup and register new tools or commands.</p>
+  <table class="loadout">
 <tr><th>Tools</th><td><code>bash</code> (pi, active)</td></tr>
 <tr><th>Commands</th><td>none</td></tr>
 <tr><th>Extensions with tools or commands</th><td>none besides the tracer</td></tr>
 </table>
-<details class="ev g-session" >
-  <summary><span class="seq">+0ms</span><span class="turn"></span><code>session_start</code><span class="sum">reason=startup</span></summary>
-  <p class="why">The session starts and extensions are told — <code>agent-session.ts:3522</code></p>
-  <pre class="src"><span class=""> 3518  		}</span>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-session">
+  <summary><span class="seq">+0ms</span><code>session_start</code><span class="sum">reason=startup</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:3522</code> — The session starts and extensions are told</summary><pre class="src"><span class=""> 3518  		}</span>
 <span class=""> 3519  </span>
 <span class=""> 3520  		this._extensionsBound = true;</span>
 <span class=""> 3521  		this._applyExtensionBindings(this._extensionRunner);</span>
@@ -44,17 +216,25 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class=""> 3523  		this._extensionRunner.reportUnhandledMcpServers();</span>
 <span class=""> 3524  		await this.extendResourcesFromExtensions(this._sessionStartEvent.reason === &quot;reload&quot; ? &quot;reload&quot; : &quot;startup&quot;);</span>
 <span class=""> 3525  	}</span>
-<span class=""> 3526  </span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 3526  </span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;session_start&quot;,
   &quot;reason&quot;: &quot;startup&quot;
 }</pre></details>
-</details>
-<details class="ev g-session" >
-  <summary><span class="seq">+0ms</span><span class="turn"></span><code>input</code><span class="sum">text=List the files in this directory using bash, then tell me how many there are.</span></summary>
-  <p class="why">Extensions can intercept or rewrite the user's text before anything else — <code>agent-session.ts:2182</code></p>
-  <pre class="src"><span class=""> 2178  		if (!this._extensionRunner.hasHandlers(&quot;input&quot;)) {</span>
+</details></details>
+</section>
+<section class="stage s-input" id="stage-input">
+  <header class="stage-head">
+    <span class="step">2</span>
+    <h3>Your prompt arrives</h3>
+    <span class="hooks"><code>input</code></span>
+    
+  </header>
+  <p class="concept">This is the first hook. An extension can rewrite your text or handle it itself. What pi runs on is the text after this hook.</p>
+  <blockquote class="prompt">List the files in this directory using bash, then tell me how many there are.</blockquote>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-session">
+  <summary><span class="seq">+0ms</span><code>input</code><span class="sum">text=List the files in this directory using bash, then tell me how many there are.</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:2182</code> — Extensions can intercept or rewrite the user's text before anything else</summary><pre class="src"><span class=""> 2178  		if (!this._extensionRunner.hasHandlers(&quot;input&quot;)) {</span>
 <span class=""> 2179  			return { text, images };</span>
 <span class=""> 2180  		}</span>
 <span class=""> 2181  </span>
@@ -62,18 +242,47 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class=""> 2183  		if (inputResult.action === &quot;handled&quot;) {</span>
 <span class=""> 2184  			return undefined;</span>
 <span class=""> 2185  		}</span>
-<span class=""> 2186  		if (inputResult.action === &quot;transform&quot;) {</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 2186  		if (inputResult.action === &quot;transform&quot;) {</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;input&quot;,
   &quot;text&quot;: &quot;List the files in this directory using bash, then tell me how many there are.&quot;,
   &quot;source&quot;: &quot;interactive&quot;
 }</pre></details>
-</details>
-<details class="ev g-session" >
-  <summary><span class="seq">+0ms</span><span class="turn"></span><code>before_agent_start</code><span class="sum">1997 chars</span></summary>
-  <p class="why">Pi builds the system prompt; extensions can add sections or replace it — <code>agent-session.ts:2066</code></p>
-  <pre class="src"><span class=""> 2062  			await this._checkCompaction(lastAssistant, false);</span>
+</details></details>
+</section>
+<section class="stage s-system" id="stage-system">
+  <header class="stage-head">
+    <span class="step">3</span>
+    <h3>System prompt is built</h3>
+    <span class="hooks"><code>before_agent_start</code></span>
+    
+  </header>
+  <p class="concept">Pi assembles the system message from parts: preamble, tool docs, rules, model info, cwd. Every request carries it. Extensions can add sections or replace it at before_agent_start.</p>
+  <p class="sys-meta"><b>System prompt:</b> 1,997 chars · 6 sections</p><div class="section-list"><details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
+- bash: Execute bash commands (ls, grep, find, etc.)
+
+Additional tools may be available.
+&lt;/tools&gt;</pre></details><details class="section "><summary><code>rules</code> · pi · 230 chars</summary><pre>&lt;rules&gt;
+- Use bash for file operations like ls, rg, find
+- You can inspect PI_* environment variables for current model and session details.
+- Be concise in your responses
+- Show file paths clearly when working with files
+&lt;/rules&gt;</pre></details><details class="section "><summary><code>docs</code> · pi · 1344 chars</summary><pre>&lt;docs&gt;
+Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
+- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md
+- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs
+- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)
+- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
+- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
+- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.
+&lt;/docs&gt;</pre></details><details class="section "><summary><code>model</code> · pi · 107 chars</summary><pre>&lt;model&gt;
+You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: deepseek).
+&lt;/model&gt;</pre></details><details class="section "><summary><code>cwd</code> · pi · 75 chars</summary><pre>&lt;cwd&gt;
+/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture
+&lt;/cwd&gt;</pre></details></div>
+  
+  <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-session">
+  <summary><span class="seq">+0ms</span><code>before_agent_start</code><span class="sum">1,997 chars</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:2066</code> — Pi builds the system prompt; extensions can add sections or replace it</summary><pre class="src"><span class=""> 2062  			await this._checkCompaction(lastAssistant, false);</span>
 <span class=""> 2063  		}</span>
 <span class=""> 2064  </span>
 <span class=""> 2065  		const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;</span>
@@ -81,9 +290,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class=""> 2067  		// Handlers may edit event.systemPromptOptions.selectedTools or call setActiveTools(),</span>
 <span class=""> 2068  		// which updates the live loadout instead. An explicit edit wins; otherwise the live</span>
 <span class=""> 2069  		// loadout is authoritative, so a setActiveTools() call is not undone here.</span>
-<span class=""> 2070  		const handlerEditedTools =</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 2070  		const handlerEditedTools =</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;messageType&quot;: &quot;user&quot;,
   &quot;prompt&quot;: &quot;List the files in this directory using bash, then tell me how many there are.&quot;,
   &quot;type&quot;: &quot;before_agent_start&quot;,
@@ -114,47 +321,9 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
   },
   &quot;systemPrompt&quot;: &quot;You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n&lt;tools&gt;\n- bash: Execute bash commands (ls, grep, find, etc.)\n\nAdditional tools may be available.\n&lt;/tools&gt;\n\n&lt;rules&gt;\n- Use bash for file operations like ls, rg, find\n- You can inspect PI_* environment variables for current model and session details.\n- Be concise in your responses\n- Show file paths clearly when working with files\n&lt;/rules&gt;\n\n&lt;docs&gt;\nPi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md\n- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs\n- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n&lt;/docs&gt;\n\n&lt;model&gt;\nYou are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: deepseek).\n&lt;/model&gt;\n\n&lt;cwd&gt;\n/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture\n&lt;/cwd&gt;&quot;
 }</pre></details>
-</details>
-<details class="ev g-loop" >
-  <summary><span class="seq">+1ms</span><span class="turn"></span><code>agent_start</code><span class="sum"></span></summary>
-  <p class="why">The low-level loop starts (agent-loop.ts:155 when a run is continued) — <code>agent-loop.ts:126</code></p>
-  <pre class="src"><span class="">  122  		...context,</span>
-<span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
-<span class="">  124  	};</span>
-<span class="">  125  </span>
-<span class="hit">  126  	await emit({ type: &quot;agent_start&quot; });</span>
-<span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
-<span class="">  128  	for (const message of initialMessages) {</span>
-<span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
-<span class="">  130  		await emit({ type: &quot;message_end&quot;, message });</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
-  &quot;type&quot;: &quot;agent_start&quot;
-}</pre></details>
-</details>
-<details class="ev g-turn" >
-  <summary><span class="seq">+1ms</span><span class="turn">turn 1</span><code>turn_start</code><span class="sum">turnIndex=0</span></summary>
-  <p class="why">The first turn of a run starts right after agent_start (agent-loop.ts:156 when a run is continued; turnIndex restarts at 0 each run) — <code>agent-loop.ts:127</code></p>
-  <pre class="src"><span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
-<span class="">  124  	};</span>
-<span class="">  125  </span>
-<span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
-<span class="hit">  127  	await emit({ type: &quot;turn_start&quot; });</span>
-<span class="">  128  	for (const message of initialMessages) {</span>
-<span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
-<span class="">  130  		await emit({ type: &quot;message_end&quot;, message });</span>
-<span class="">  131  	}</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
-  &quot;type&quot;: &quot;turn_start&quot;,
-  &quot;turnIndex&quot;: 0,
-  &quot;timestamp&quot;: 1797874500307
-}</pre></details>
-</details>
-<details class="ev g-message" >
-  <summary><span class="seq">+1ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>system</b> </span></summary>
-  <p class="why">The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart) — <code>agent-loop.ts:130</code></p>
-  <pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
+</details><details class="ev g-message">
+  <summary><span class="seq">+1ms</span><code>message_end</code><span class="sum"><b>system</b> </span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:130</code> — The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart)</summary><pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
 <span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
 <span class="">  128  	for (const message of initialMessages) {</span>
 <span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
@@ -162,9 +331,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class="">  131  	}</span>
 <span class="">  132  </span>
 <span class="">  133  	await runLoop(currentContext, newMessages, config, signal, emit, streamFn ?? getDefaultStreamFn());</span>
-<span class="">  134  	return newMessages;</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  134  	return newMessages;</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
   &quot;message&quot;: {
     &quot;role&quot;: &quot;system&quot;,
@@ -207,11 +374,46 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
   },
   &quot;streamedUpdates&quot;: 0
 }</pre></details>
-</details>
-<details class="ev g-message" >
-  <summary><span class="seq">+2ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>user</b> List the files in this directory using bash, then tell me how many there are.</span></summary>
-  <p class="why">The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart) — <code>agent-loop.ts:130</code></p>
-  <pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
+</details></details>
+</section>
+<section class="stage s-agent_start" id="stage-agent_start">
+  <header class="stage-head">
+    <span class="step">4</span>
+    <h3>Agent run begins</h3>
+    <span class="hooks"><code>agent_start</code></span>
+    
+  </header>
+  <p class="concept">Pi starts one agent run. The turn loop below repeats until a reply has no tool calls and nothing is queued.</p>
+  
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-loop">
+  <summary><span class="seq">+1ms</span><code>agent_start</code><span class="sum"></span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:126</code> — The low-level loop starts (agent-loop.ts:155 when a run is continued)</summary><pre class="src"><span class="">  122  		...context,</span>
+<span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
+<span class="">  124  	};</span>
+<span class="">  125  </span>
+<span class="hit">  126  	await emit({ type: &quot;agent_start&quot; });</span>
+<span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
+<span class="">  128  	for (const message of initialMessages) {</span>
+<span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
+<span class="">  130  		await emit({ type: &quot;message_end&quot;, message });</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
+  &quot;type&quot;: &quot;agent_start&quot;
+}</pre></details>
+</details></details>
+</section>
+<div class="turn"><h2 class="turn-head"><span class="turn-no">Turn 1</span></h2><section class="stage s-context" id="stage-context">
+  <header class="stage-head">
+    <span class="step">5</span>
+    <h3>Context assembly</h3>
+    <span class="hooks"><code>context</code> <code>context_with_system</code></span>
+    
+  </header>
+  <p class="concept">The model has no memory between requests: pi rebuilds the conversation list every turn. context sees all messages except system; context_with_system sees the full transcript. Extensions can add, remove, or rewrite messages.</p>
+  <div class="ctx-grid"><blockquote class="prompt">List the files in this directory using bash, then tell me how many there are.</blockquote><div class="ctx-row"><code>context</code> <span class="meta">sees 1 message(s), no system message</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div><div class="ctx-row"><code>context_with_system</code> <span class="meta">sees 2 message(s), including the system message</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div></div></div>
+  
+  <details class="evs"><summary>Events &amp; pi source (3)</summary><details class="ev g-message">
+  <summary><span class="seq">+2ms</span><code>message_end</code><span class="sum"><b>user</b> List the files in this directory using bash, then tell me how many there are.</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:130</code> — The prompt messages are added to the context (steering and follow-up messages come from agent-loop.ts:222 and land here too, since the data cannot tell them apart)</summary><pre class="src"><span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
 <span class="">  127  	await emit({ type: &quot;turn_start&quot; });</span>
 <span class="">  128  	for (const message of initialMessages) {</span>
 <span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
@@ -219,9 +421,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class="">  131  	}</span>
 <span class="">  132  </span>
 <span class="">  133  	await runLoop(currentContext, newMessages, config, signal, emit, streamFn ?? getDefaultStreamFn());</span>
-<span class="">  134  	return newMessages;</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  134  	return newMessages;</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
   &quot;message&quot;: {
     &quot;role&quot;: &quot;user&quot;,
@@ -235,11 +435,9 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
   },
   &quot;streamedUpdates&quot;: 0
 }</pre></details>
-</details>
-<details class="ev g-context" >
-  <summary><span class="seq">+2ms</span><span class="turn">turn 1</span><code>context</code><span class="sum">1 messages: user</span></summary>
-  <p class="why">Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431) — <code>runner.ts:1327</code></p>
-  <pre class="src"><span class=""> 1323  			for (const handler of handlers) {</span>
+</details><details class="ev g-context">
+  <summary><span class="seq">+2ms</span><code>context</code><span class="sum">1 messages: user</span></summary>
+  <div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div><details class="cite"><summary><code>runner.ts:1327</code> — Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431)</summary><pre class="src"><span class=""> 1323  			for (const handler of handlers) {</span>
 <span class=""> 1324  				try {</span>
 <span class=""> 1325  					const visibleMessages = currentMessages.filter((message) =&gt; message.role !== &quot;system&quot;);</span>
 <span class=""> 1326  					const visibleSnapshot = visibleMessages.slice();</span>
@@ -247,9 +445,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class=""> 1328  					const handlerResult = (await handler(event, ctx)) as ContextEventResult | undefined;</span>
 <span class=""> 1329  </span>
 <span class=""> 1330  					// Handlers may return a new list or edit event.messages in place.</span>
-<span class=""> 1331  					const returned =</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 1331  					const returned =</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;context&quot;,
   &quot;messages&quot;: [
     {
@@ -264,11 +460,9 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
     }
   ]
 }</pre></details>
-</details>
-<details class="ev g-context" >
-  <summary><span class="seq">+2ms</span><span class="turn">turn 1</span><code>context_with_system</code><span class="sum">2 messages: system, user</span></summary>
-  <p class="why">Extensions see the full transcript, system message included — <code>runner.ts:1353</code></p>
-  <pre class="src"><span class=""> 1349  		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, &quot;context_with_system&quot;)) {</span>
+</details><details class="ev g-context">
+  <summary><span class="seq">+2ms</span><code>context_with_system</code><span class="sum">2 messages: system, user</span></summary>
+  <div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span></div><details class="cite"><summary><code>runner.ts:1353</code> — Extensions see the full transcript, system message included</summary><pre class="src"><span class=""> 1349  		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, &quot;context_with_system&quot;)) {</span>
 <span class=""> 1350  			for (const handler of handlers) {</span>
 <span class=""> 1351  				try {</span>
 <span class=""> 1352  					const hadLeadingSystemMessage = currentMessages[0]?.role === &quot;system&quot;;</span>
@@ -276,9 +470,7 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
 <span class=""> 1354  					const handlerResult = (await handler(event, ctx)) as ContextEventResult | undefined;</span>
 <span class=""> 1355  					currentMessages = handlerResult?.messages ?? currentMessages;</span>
 <span class=""> 1356  					// Providers read the prompt and initial tools from the leading system message.</span>
-<span class=""> 1357  					// Losing it is never intended; report it but honor the handler's output.</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 1357  					// Losing it is never intended; report it but honor the handler's output.</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;context_with_system&quot;,
   &quot;messages&quot;: [
     {
@@ -332,22 +524,22 @@ Dashed rows marked <span class="badge">unmapped</span> are events this page does
     }
   ]
 }</pre></details>
-</details>
-<details class="ev g-request" open>
-  <summary><span class="seq">+11ms</span><span class="turn">turn 1</span><code>before_provider_request</code><span class="sum"></span></summary>
-  <p class="why">Extensions see the exact provider payload just before it is sent — <code>sdk.ts:377</code></p>
-  <pre class="src"><span class="">  373  	};</span>
-<span class="">  374  	const transformProviderPayload = async (payload: unknown) =&gt; {</span>
-<span class="">  375  		const runner = extensionRunnerRef.current;</span>
-<span class="">  376  		if (!runner?.hasHandlers(&quot;before_provider_request&quot;)) return payload;</span>
-<span class="hit">  377  		return runner.emitBeforeProviderRequest(payload);</span>
-<span class="">  378  	};</span>
-<span class="">  379  	const handleProviderResponse: NonNullable&lt;ModelsSimpleStreamOptions[&quot;onResponse&quot;]&gt; = async (response) =&gt; {</span>
-<span class="">  380  		const runner = extensionRunnerRef.current;</span>
-<span class="">  381  		if (!runner?.hasHandlers(&quot;after_provider_response&quot;)) return;</span></pre>
-  <p class="req">Request #1: 2 messages (2 new)</p><p class="meta">Extensions at <code>context</code> saw: user.
-    The provider gets: system, user. Pi adds the system message back and converts roles for the provider.</p>
-    <div class="msg new"><span class="role">system · new</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
+</details></details>
+</section>
+<section class="stage s-request" id="stage-request">
+  <header class="stage-head">
+    <span class="step">6</span>
+    <h3>Provider request</h3>
+    <span class="hooks"><code>before_provider_request</code></span>
+    
+  </header>
+  <p class="concept">Pi converts its internal messages into the provider's format and builds the payload: system message, whole history, tool schemas, request settings. before_provider_request can replace the payload.</p>
+  <div class="request-block">
+  <p class="req">Request #1 — 2 message(s) (2 new), 1 tool(s)</p>
+  <div class="mchips"><span class="mchip role-system new"><b>system</b> <span class="mprev">1,997 chars</span></span><span class="mchip role-user new"><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span></div>
+  <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
+      <div class="msg new"><span class="role">system · new</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
 
 Additional tools may be available.
@@ -373,7 +565,8 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   &quot;type&quot;: &quot;text&quot;,
   &quot;text&quot;: &quot;List the files in this directory using bash, then tell me how many there are.&quot;
  }
-]</pre></div><p class="req">Tools sent</p><details class="section "><summary><code>bash</code> · pi built-in</summary><pre>{
+]</pre></div>
+      <p class="req">Tool schemas sent (1)</p><details class="section "><summary><code>bash</code> · pi built-in</summary><pre>{
   &quot;type&quot;: &quot;function&quot;,
   &quot;function&quot;: {
     &quot;name&quot;: &quot;bash&quot;,
@@ -405,7 +598,8 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
     },
     &quot;strict&quot;: true
   }
-}</pre></details><details class="section"><summary>Request settings</summary><pre>{
+}</pre></details>
+      <details class="section"><summary>Request settings</summary><pre>{
   &quot;model&quot;: &quot;deepseek-flash&quot;,
   &quot;stream&quot;: true,
   &quot;stream_options&quot;: {
@@ -417,7 +611,20 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   },
   &quot;reasoning_effort&quot;: &quot;high&quot;
 }</pre></details>
-  <details class="raw"><summary>raw event</summary><pre>{
+    </details>
+</div>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-request">
+  <summary><span class="seq">+11ms</span><code>before_provider_request</code><span class="sum">2 messages, 1 tools</span></summary>
+  <details class="cite"><summary><code>sdk.ts:377</code> — Extensions see the exact provider payload just before it is sent</summary><pre class="src"><span class="">  373  	};</span>
+<span class="">  374  	const transformProviderPayload = async (payload: unknown) =&gt; {</span>
+<span class="">  375  		const runner = extensionRunnerRef.current;</span>
+<span class="">  376  		if (!runner?.hasHandlers(&quot;before_provider_request&quot;)) return payload;</span>
+<span class="hit">  377  		return runner.emitBeforeProviderRequest(payload);</span>
+<span class="">  378  	};</span>
+<span class="">  379  	const handleProviderResponse: NonNullable&lt;ModelsSimpleStreamOptions[&quot;onResponse&quot;]&gt; = async (response) =&gt; {</span>
+<span class="">  380  		const runner = extensionRunnerRef.current;</span>
+<span class="">  381  		if (!runner?.hasHandlers(&quot;after_provider_response&quot;)) return;</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;before_provider_request&quot;,
   &quot;payload&quot;: {
     &quot;model&quot;: &quot;deepseek-flash&quot;,
@@ -482,11 +689,25 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
     &quot;reasoning_effort&quot;: &quot;high&quot;
   }
 }</pre></details>
-</details>
-<details class="ev g-message" >
-  <summary><span class="seq">+923ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>assistant</b> → bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null}) <span class="meta">stopReason=toolUse · 976 tokens (768 cached) · $0.000117 · 18 streamed updates</span></span></summary>
-  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
-  <pre class="src"><span class="">  460  				}</span>
+</details></details>
+</section>
+<section class="stage s-model" id="stage-model">
+  <header class="stage-head">
+    <span class="step">7</span>
+    <h3>Model replies</h3>
+    
+    
+  </header>
+  <p class="concept">The model reads only this payload and has no state of its own. Its reply is a message plus a stop reason. If it asks for tool calls, the loop continues.</p>
+  <div class="reply">
+  <div class="reply-head"><span class="badge stop-toolUse">asks for tools → the loop continues</span>
+  <span class="meta">913ms · 976 tokens (768 cached) · $0.000117</span></div>
+  <pre class="reply-text">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</pre>
+</div>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-message">
+  <summary><span class="seq">+923ms</span><code>message_end</code><span class="sum"><b>assistant</b> → bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null}) <span class="meta">stopReason=toolUse · 976 tokens (768 cached) · $0.000117 · 18 streamed updates</span></span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:464</code> — The streamed reply is complete and already in the context (line 477 is the non-streamed fallback)</summary><pre class="src"><span class="">  460  				}</span>
 <span class="">  461  				if (!addedPartial) {</span>
 <span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
 <span class="">  463  				}</span>
@@ -494,9 +715,7 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 <span class="">  465  				return finalMessage;</span>
 <span class="">  466  			}</span>
 <span class="">  467  		}</span>
-<span class="">  468  	}</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  468  	}</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
   &quot;message&quot;: {
     &quot;role&quot;: &quot;assistant&quot;,
@@ -539,11 +758,30 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   },
   &quot;streamedUpdates&quot;: 18
 }</pre></details>
-</details>
-<details class="ev g-tool" >
-  <summary><span class="seq">+925ms</span><span class="turn">turn 1</span><code>tool_execution_start</code><span class="sum">toolName=bash · args={&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null}</span></summary>
-  <p class="why">Pi starts running the tool call (parallel mode, the default) — <code>agent-loop.ts:604</code></p>
-  <pre class="src"><span class="">  600  	const finalizedCalls: FinalizedToolCallEntry[] = [];</span>
+</details></details>
+</section>
+<section class="stage s-tools" id="stage-tools">
+  <header class="stage-head">
+    <span class="step">8</span>
+    <h3>Tools run</h3>
+    <span class="hooks"><code>tool_call</code> <code>tool_result</code></span>
+    
+  </header>
+  <p class="concept">Pi runs each tool call. tool_call can patch or block a call before it runs; tool_result can rewrite the result. Results become messages for the next request.</p>
+  <div class="toolcall ">
+  <div class="tool-head"><code class="tool-name">bash</code> <code class="args">{&quot;command&quot;:&quot;ls -la&quot;}</code> <span class="badge status-ok">ok</span></div>
+  <p class="tool-flow">tool_call hook → execute 19ms → tool_result hook → toolResult message</p>
+  <pre class="tool-result">total 16
+drwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:11 .
+drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
+-rw-r--r--@ 1 tylerreagan  staff    6 Dec 21 09:11 a.txt
+-rw-r--r--@ 1 tylerreagan  staff    5 Dec 21 09:11 b.txt
+</pre>
+</div>
+  
+  <details class="evs"><summary>Events &amp; pi source (5)</summary><details class="ev g-tool">
+  <summary><span class="seq">+925ms</span><code>tool_execution_start</code><span class="sum">toolName=bash · args={&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null}</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:604</code> — Pi starts running the tool call (parallel mode, the default)</summary><pre class="src"><span class="">  600  	const finalizedCalls: FinalizedToolCallEntry[] = [];</span>
 <span class="">  601  </span>
 <span class="">  602  	for (const toolCall of toolCalls) {</span>
 <span class="">  603  		await emit({</span>
@@ -551,9 +789,7 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 <span class="">  605  			toolCallId: toolCall.id,</span>
 <span class="">  606  			toolName: toolCall.name,</span>
 <span class="">  607  			args: toolCall.arguments,</span>
-<span class="">  608  		});</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  608  		});</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;tool_execution_start&quot;,
   &quot;toolCallId&quot;: &quot;call_00_ET_yojmjOUEAv5noRUsLdSD8985&quot;,
   &quot;toolName&quot;: &quot;bash&quot;,
@@ -562,11 +798,9 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
     &quot;timeout&quot;: null
   }
 }</pre></details>
-</details>
-<details class="ev g-tool" >
-  <summary><span class="seq">+929ms</span><span class="turn">turn 1</span><code>tool_call</code><span class="sum">toolName=bash · input={&quot;command&quot;:&quot;ls -la&quot;}</span></summary>
-  <p class="why">Extensions can block the call or patch its input — <code>agent-session.ts:756</code></p>
-  <pre class="src"><span class="">  752  			return undefined;</span>
+</details><details class="ev g-tool">
+  <summary><span class="seq">+929ms</span><code>tool_call</code><span class="sum">toolName=bash · input={&quot;command&quot;:&quot;ls -la&quot;}</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:756</code> — Extensions can block the call or patch its input</summary><pre class="src"><span class="">  752  			return undefined;</span>
 <span class="">  753  		}</span>
 <span class="">  754  </span>
 <span class="">  755  		try {</span>
@@ -574,9 +808,7 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 <span class="">  757  				type: &quot;tool_call&quot;,</span>
 <span class="">  758  				toolName: toolCall.name,</span>
 <span class="">  759  				toolCallId: toolCall.id,</span>
-<span class="">  760  				...(parentToolCallId ? { parentToolCallId } : {}),</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  760  				...(parentToolCallId ? { parentToolCallId } : {}),</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;tool_call&quot;,
   &quot;toolName&quot;: &quot;bash&quot;,
   &quot;toolCallId&quot;: &quot;call_00_ET_yojmjOUEAv5noRUsLdSD8985&quot;,
@@ -584,11 +816,9 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
     &quot;command&quot;: &quot;ls -la&quot;
   }
 }</pre></details>
-</details>
-<details class="ev g-tool" >
-  <summary><span class="seq">+948ms</span><span class="turn">turn 1</span><code>tool_result</code><span class="sum">toolName=bash · isError=false</span></summary>
-  <p class="why">Extensions can rewrite the tool result — <code>agent-session.ts:778</code></p>
-  <pre class="src"><span class="">  774  		parentToolCallId?: string,</span>
+</details><details class="ev g-tool">
+  <summary><span class="seq">+948ms</span><code>tool_result</code><span class="sum">toolName=bash · isError=false</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:778</code> — Extensions can rewrite the tool result</summary><pre class="src"><span class="">  774  		parentToolCallId?: string,</span>
 <span class="">  775  	): Promise&lt;AfterToolCallResult | undefined&gt; {</span>
 <span class="">  776  		const runner = this._extensionRunner;</span>
 <span class="">  777  		const hookResult = runner.hasHandlers(&quot;tool_result&quot;)</span>
@@ -596,9 +826,7 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 <span class="">  779  					type: &quot;tool_result&quot;,</span>
 <span class="">  780  					toolName: toolCall.name,</span>
 <span class="">  781  					toolCallId: toolCall.id,</span>
-<span class="">  782  					...(parentToolCallId ? { parentToolCallId } : {}),</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  782  					...(parentToolCallId ? { parentToolCallId } : {}),</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;tool_result&quot;,
   &quot;toolName&quot;: &quot;bash&quot;,
   &quot;toolCallId&quot;: &quot;call_00_ET_yojmjOUEAv5noRUsLdSD8985&quot;,
@@ -619,11 +847,9 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   },
   &quot;isError&quot;: false
 }</pre></details>
-</details>
-<details class="ev g-tool" >
-  <summary><span class="seq">+949ms</span><span class="turn">turn 1</span><code>tool_execution_end</code><span class="sum">toolName=bash · isError=false</span></summary>
-  <p class="why">The tool call is finished — <code>agent-loop.ts:924</code></p>
-  <pre class="src"><span class="">  920  }</span>
+</details><details class="ev g-tool">
+  <summary><span class="seq">+949ms</span><code>tool_execution_end</code><span class="sum">toolName=bash · isError=false</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:924</code> — The tool call is finished</summary><pre class="src"><span class="">  920  }</span>
 <span class="">  921  </span>
 <span class="">  922  async function emitToolExecutionEnd(finalized: FinalizedToolCallOutcome, emit: AgentEventSink): Promise&lt;void&gt; {</span>
 <span class="">  923  	await emit({</span>
@@ -631,9 +857,7 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
 <span class="">  925  		toolCallId: finalized.toolCall.id,</span>
 <span class="">  926  		toolName: finalized.toolCall.name,</span>
 <span class="">  927  		result: finalized.result,</span>
-<span class="">  928  		isError: finalized.isError,</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  928  		isError: finalized.isError,</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;tool_execution_end&quot;,
   &quot;toolCallId&quot;: &quot;call_00_ET_yojmjOUEAv5noRUsLdSD8985&quot;,
   &quot;toolName&quot;: &quot;bash&quot;,
@@ -654,22 +878,18 @@ You are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: 
   &quot;isError&quot;: false,
   &quot;durationMs&quot;: 19
 }</pre></details>
-</details>
-<details class="ev g-message" >
-  <summary><span class="seq">+949ms</span><span class="turn">turn 1</span><code>message_end</code><span class="sum"><b>toolResult</b> total 16
+</details><details class="ev g-message">
+  <summary><span class="seq">+949ms</span><code>message_end</code><span class="sum"><b>toolResult</b> total 16
 drwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:11 .
 drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 -rw-r--r--@ 1 tylerreaga…</span></summary>
-  <p class="why">A tool result message is created and added to the context — <code>agent-loop.ts:951</code></p>
-  <pre class="src"><span class="">  947  }</span>
+  <details class="cite"><summary><code>agent-loop.ts:951</code> — A tool result message is created and added to the context</summary><pre class="src"><span class="">  947  }</span>
 <span class="">  948  </span>
 <span class="">  949  async function emitToolResultMessage(toolResultMessage: ToolResultMessage, emit: AgentEventSink): Promise&lt;void&gt; {</span>
 <span class="">  950  	await emit({ type: &quot;message_start&quot;, message: toolResultMessage });</span>
 <span class="hit">  951  	await emit({ type: &quot;message_end&quot;, message: toolResultMessage });</span>
 <span class="">  952  }</span>
-<span class="">  953  </span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  953  </span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
   &quot;message&quot;: {
     &quot;role&quot;: &quot;toolResult&quot;,
@@ -687,11 +907,36 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
   },
   &quot;streamedUpdates&quot;: 0
 }</pre></details>
-</details>
-<details class="ev g-turn" >
-  <summary><span class="seq">+950ms</span><span class="turn">turn 1</span><code>turn_end</code><span class="sum">toolResults.length=1</span></summary>
-  <p class="why">The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions) — <code>agent-session.ts:954</code></p>
-  <pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
+</details></details>
+</section>
+<section class="stage s-loop" id="stage-loop">
+  <header class="stage-head">
+    <span class="step">9</span>
+    <h3>Turn ends · loop decision</h3>
+    <span class="hooks"><code>turn_end</code> <code>agent_before_settle</code></span>
+    
+  </header>
+  <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
+  <p class="decision"><b>↻ 1 tool result(s)</b> → hasMoreToolCalls → pi runs another turn and resends the full history plus the new messages. <span class="meta">(outcome=completed)</span></p>
+  
+  <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
+  <summary><span class="seq">+1ms</span><code>turn_start</code><span class="sum">turnIndex=0</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:127</code> — The first turn of a run starts right after agent_start (agent-loop.ts:156 when a run is continued; turnIndex restarts at 0 each run)</summary><pre class="src"><span class="">  123  		messages: [...context.messages, ...initialMessages],</span>
+<span class="">  124  	};</span>
+<span class="">  125  </span>
+<span class="">  126  	await emit({ type: &quot;agent_start&quot; });</span>
+<span class="hit">  127  	await emit({ type: &quot;turn_start&quot; });</span>
+<span class="">  128  	for (const message of initialMessages) {</span>
+<span class="">  129  		await emit({ type: &quot;message_start&quot;, message });</span>
+<span class="">  130  		await emit({ type: &quot;message_end&quot;, message });</span>
+<span class="">  131  	}</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
+  &quot;type&quot;: &quot;turn_start&quot;,
+  &quot;turnIndex&quot;: 0,
+  &quot;timestamp&quot;: 1797874500307
+}</pre></details>
+</details><details class="ev g-turn">
+  <summary><span class="seq">+950ms</span><code>turn_end</code><span class="sum">toolResults.length=1</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:954</code> — The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions)</summary><pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
 <span class="">  951  			const entryId = this._findPersistedMessageEntryId(result);</span>
 <span class="">  952  			return entryId ? [entryId] : [];</span>
 <span class="">  953  		});</span>
@@ -699,9 +944,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class="">  955  			{</span>
 <span class="">  956  				type: &quot;turn_end&quot;,</span>
 <span class="">  957  				turnIndex: this._turnIndex,</span>
-<span class="">  958  				message,</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  958  				message,</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;turn_end&quot;,
   &quot;turnIndex&quot;: 0,
   &quot;message&quot;: {
@@ -1246,30 +1489,21 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     &quot;canContinue&quot;: true
   }
 }</pre></details>
-</details>
-<details class="ev g-turn" >
-  <summary><span class="seq">+952ms</span><span class="turn">turn 2</span><code>turn_start</code><span class="sum">turnIndex=1</span></summary>
-  <p class="why">A later turn starts: the loop came back because there were tool results — <code>agent-loop.ts:216</code></p>
-  <pre class="src"><span class="">  212  				// otherwise one-at-a-time mode would deliver two messages in this turn.</span>
-<span class="">  213  				if (pendingMessages.length === 0) {</span>
-<span class="">  214  					pendingMessages = (await config.getSteeringMessages?.()) || [];</span>
-<span class="">  215  				}</span>
-<span class="hit">  216  				await emit({ type: &quot;turn_start&quot; });</span>
-<span class="">  217  			}</span>
-<span class="">  218  </span>
-<span class="">  219  			// Process prepared and queued messages before the next assistant response.</span>
-<span class="">  220  			for (const message of declareToolChanges(currentContext, [...preparedMessages, ...pendingMessages])) {</span></pre>
+</details></details>
+</section></div>
+<div class="turn"><h2 class="turn-head"><span class="turn-no">Turn 2</span></h2><section class="stage s-context">
+  <header class="stage-head">
+    <span class="step">5</span>
+    <h3>Context assembly</h3>
+    <span class="hooks"><code>context</code> <code>context_with_system</code></span>
+    
+  </header>
+  <p class="concept">The model has no memory between requests: pi rebuilds the conversation list every turn. context sees all messages except system; context_with_system sees the full transcript. Extensions can add, remove, or rewrite messages.</p>
+  <div class="ctx-grid"><div class="ctx-row"><code>context</code> <span class="meta">sees 3 message(s), no system message</span><div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div><div class="ctx-row"><code>context_with_system</code> <span class="meta">sees 4 message(s), including the system message</span><div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div></div></div>
   
-  <details class="raw"><summary>raw event</summary><pre>{
-  &quot;type&quot;: &quot;turn_start&quot;,
-  &quot;turnIndex&quot;: 1,
-  &quot;timestamp&quot;: 1797874501258
-}</pre></details>
-</details>
-<details class="ev g-context" >
-  <summary><span class="seq">+952ms</span><span class="turn">turn 2</span><code>context</code><span class="sum">3 messages: user, assistant, toolResult</span></summary>
-  <p class="why">Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431) — <code>runner.ts:1327</code></p>
-  <pre class="src"><span class=""> 1323  			for (const handler of handlers) {</span>
+  <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-context">
+  <summary><span class="seq">+952ms</span><code>context</code><span class="sum">3 messages: user, assistant, toolResult</span></summary>
+  <div class="mchips"><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div><details class="cite"><summary><code>runner.ts:1327</code> — Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431)</summary><pre class="src"><span class=""> 1323  			for (const handler of handlers) {</span>
 <span class=""> 1324  				try {</span>
 <span class=""> 1325  					const visibleMessages = currentMessages.filter((message) =&gt; message.role !== &quot;system&quot;);</span>
 <span class=""> 1326  					const visibleSnapshot = visibleMessages.slice();</span>
@@ -1277,9 +1511,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class=""> 1328  					const handlerResult = (await handler(event, ctx)) as ContextEventResult | undefined;</span>
 <span class=""> 1329  </span>
 <span class=""> 1330  					// Handlers may return a new list or edit event.messages in place.</span>
-<span class=""> 1331  					const returned =</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 1331  					const returned =</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;context&quot;,
   &quot;messages&quot;: [
     {
@@ -1347,11 +1579,9 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     }
   ]
 }</pre></details>
-</details>
-<details class="ev g-context" >
-  <summary><span class="seq">+952ms</span><span class="turn">turn 2</span><code>context_with_system</code><span class="sum">4 messages: system, user, assistant, toolResult</span></summary>
-  <p class="why">Extensions see the full transcript, system message included — <code>runner.ts:1353</code></p>
-  <pre class="src"><span class=""> 1349  		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, &quot;context_with_system&quot;)) {</span>
+</details><details class="ev g-context">
+  <summary><span class="seq">+952ms</span><code>context_with_system</code><span class="sum">4 messages: system, user, assistant, toolResult</span></summary>
+  <div class="mchips"><span class="mchip role-system"><b>system</b></span><span class="mchip role-user"><b>user</b> <span class="mprev">List the files in this directory using bash, the</span></span><span class="mchip role-assistant"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-toolResult"><b>toolResult</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec</span></span></div><details class="cite"><summary><code>runner.ts:1353</code> — Extensions see the full transcript, system message included</summary><pre class="src"><span class=""> 1349  		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, &quot;context_with_system&quot;)) {</span>
 <span class=""> 1350  			for (const handler of handlers) {</span>
 <span class=""> 1351  				try {</span>
 <span class=""> 1352  					const hadLeadingSystemMessage = currentMessages[0]?.role === &quot;system&quot;;</span>
@@ -1359,9 +1589,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class=""> 1354  					const handlerResult = (await handler(event, ctx)) as ContextEventResult | undefined;</span>
 <span class=""> 1355  					currentMessages = handlerResult?.messages ?? currentMessages;</span>
 <span class=""> 1356  					// Providers read the prompt and initial tools from the leading system message.</span>
-<span class=""> 1357  					// Losing it is never intended; report it but honor the handler's output.</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 1357  					// Losing it is never intended; report it but honor the handler's output.</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;context_with_system&quot;,
   &quot;messages&quot;: [
     {
@@ -1468,22 +1696,22 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     }
   ]
 }</pre></details>
-</details>
-<details class="ev g-request" open>
-  <summary><span class="seq">+954ms</span><span class="turn">turn 2</span><code>before_provider_request</code><span class="sum"></span></summary>
-  <p class="why">Extensions see the exact provider payload just before it is sent — <code>sdk.ts:377</code></p>
-  <pre class="src"><span class="">  373  	};</span>
-<span class="">  374  	const transformProviderPayload = async (payload: unknown) =&gt; {</span>
-<span class="">  375  		const runner = extensionRunnerRef.current;</span>
-<span class="">  376  		if (!runner?.hasHandlers(&quot;before_provider_request&quot;)) return payload;</span>
-<span class="hit">  377  		return runner.emitBeforeProviderRequest(payload);</span>
-<span class="">  378  	};</span>
-<span class="">  379  	const handleProviderResponse: NonNullable&lt;ModelsSimpleStreamOptions[&quot;onResponse&quot;]&gt; = async (response) =&gt; {</span>
-<span class="">  380  		const runner = extensionRunnerRef.current;</span>
-<span class="">  381  		if (!runner?.hasHandlers(&quot;after_provider_response&quot;)) return;</span></pre>
-  <p class="req">Request #2: 4 messages (2 new)</p><p class="meta">Extensions at <code>context</code> saw: user, assistant, toolResult.
-    The provider gets: system, user, assistant, tool. Pi adds the system message back and converts roles for the provider.</p>
-    <div class="msg "><span class="role">system</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
+</details></details>
+</section>
+<section class="stage s-request">
+  <header class="stage-head">
+    <span class="step">6</span>
+    <h3>Provider request</h3>
+    <span class="hooks"><code>before_provider_request</code></span>
+    
+  </header>
+  <p class="concept">Pi converts its internal messages into the provider's format and builds the payload: system message, whole history, tool schemas, request settings. before_provider_request can replace the payload.</p>
+  <div class="request-block">
+  <p class="req">Request #2 — 4 message(s) (2 new), 1 tool(s)</p>
+  <div class="mchips"><span class="mchip role-system "><b>system</b> <span class="mprev">1,997 chars</span></span><span class="mchip role-user "><b>user</b> <span class="mprev">List the files in this directory using bash, then tell me how ma</span></span><span class="mchip role-assistant new"><b>assistant</b> <span class="mprev">→ bash({&quot;command&quot;:&quot;ls -la&quot;,&quot;timeout&quot;:null})</span></span><span class="mchip role-tool new"><b>tool</b> <span class="mprev">total 16 drwxr-xr-x@ 4 tylerreagan staff 128 Dec 21 09:11 . drwx</span></span></div>
+  <div class="tchips"><span class="tchip "><code>bash</code> · pi built-in</span></div>
+  <details class="full"><summary>Full payload: message contents, tool schemas, request settings</summary>
+      <div class="msg "><span class="role">system</span> — sections:<details class="section "><summary><code>preamble</code> · pi · 126 chars</summary><pre>You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.</pre></details><details class="section "><summary><code>tools</code> · pi · 105 chars</summary><pre>&lt;tools&gt;
 - bash: Execute bash commands (ls, grep, find, etc.)
 
 Additional tools may be available.
@@ -1514,7 +1742,8 @@ drwxr-xr-x@ 4 tylerreagan  staff  128 Dec 21 09:11 .
 drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 -rw-r--r--@ 1 tylerreagan  staff    6 Dec 21 09:11 a.txt
 -rw-r--r--@ 1 tylerreagan  staff    5 Dec 21 09:11 b.txt
-</pre></div><p class="req">Tools sent</p><details class="section "><summary><code>bash</code> · pi built-in</summary><pre>{
+</pre></div>
+      <p class="req">Tool schemas sent (1)</p><details class="section "><summary><code>bash</code> · pi built-in</summary><pre>{
   &quot;type&quot;: &quot;function&quot;,
   &quot;function&quot;: {
     &quot;name&quot;: &quot;bash&quot;,
@@ -1546,7 +1775,8 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     },
     &quot;strict&quot;: true
   }
-}</pre></details><details class="section"><summary>Request settings</summary><pre>{
+}</pre></details>
+      <details class="section"><summary>Request settings</summary><pre>{
   &quot;model&quot;: &quot;deepseek-flash&quot;,
   &quot;stream&quot;: true,
   &quot;stream_options&quot;: {
@@ -1558,7 +1788,20 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
   },
   &quot;reasoning_effort&quot;: &quot;high&quot;
 }</pre></details>
-  <details class="raw"><summary>raw event</summary><pre>{
+    </details>
+</div>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-request">
+  <summary><span class="seq">+954ms</span><code>before_provider_request</code><span class="sum">4 messages, 1 tools</span></summary>
+  <details class="cite"><summary><code>sdk.ts:377</code> — Extensions see the exact provider payload just before it is sent</summary><pre class="src"><span class="">  373  	};</span>
+<span class="">  374  	const transformProviderPayload = async (payload: unknown) =&gt; {</span>
+<span class="">  375  		const runner = extensionRunnerRef.current;</span>
+<span class="">  376  		if (!runner?.hasHandlers(&quot;before_provider_request&quot;)) return payload;</span>
+<span class="hit">  377  		return runner.emitBeforeProviderRequest(payload);</span>
+<span class="">  378  	};</span>
+<span class="">  379  	const handleProviderResponse: NonNullable&lt;ModelsSimpleStreamOptions[&quot;onResponse&quot;]&gt; = async (response) =&gt; {</span>
+<span class="">  380  		const runner = extensionRunnerRef.current;</span>
+<span class="">  381  		if (!runner?.hasHandlers(&quot;after_provider_response&quot;)) return;</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;before_provider_request&quot;,
   &quot;payload&quot;: {
     &quot;model&quot;: &quot;deepseek-flash&quot;,
@@ -1643,11 +1886,28 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     &quot;reasoning_effort&quot;: &quot;high&quot;
   }
 }</pre></details>
-</details>
-<details class="ev g-message" >
-  <summary><span class="seq">+2272ms</span><span class="turn">turn 2</span><code>message_end</code><span class="sum"><b>assistant</b> [thinking] Two files (excluding . and ..). Hide quote, quote the paths. `/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture` con… <span class="meta">stopReason=stop · 1162 tokens (896 cached) · $0.000145 · 69 streamed updates</span></span></summary>
-  <p class="why">The streamed reply is complete and already in the context (line 477 is the non-streamed fallback) — <code>agent-loop.ts:464</code></p>
-  <pre class="src"><span class="">  460  				}</span>
+</details></details>
+</section>
+<section class="stage s-model">
+  <header class="stage-head">
+    <span class="step">7</span>
+    <h3>Model replies</h3>
+    
+    
+  </header>
+  <p class="concept">The model reads only this payload and has no state of its own. Its reply is a message plus a stop reason. If it asks for tool calls, the loop continues.</p>
+  <div class="reply">
+  <div class="reply-head"><span class="badge stop-stop">finished → the loop ends</span>
+  <span class="meta">1319ms · 1,162 tokens (896 cached) · $0.000145</span></div>
+  <pre class="reply-text">[thinking] Two files (excluding . and ..). Hide quote, quote the paths. `/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture` contains 2 files (plus the `.` and `..` directory entries):
+
+- `a.txt`
+- `b.txt`</pre>
+</div>
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-message">
+  <summary><span class="seq">+2272ms</span><code>message_end</code><span class="sum"><b>assistant</b> [thinking] Two files (excluding . and ..). Hide quote, quote the paths. `/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture` con… <span class="meta">stopReason=stop · 1162 tokens (896 cached) · $0.000145 · 69 streamed updates</span></span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:464</code> — The streamed reply is complete and already in the context (line 477 is the non-streamed fallback)</summary><pre class="src"><span class="">  460  				}</span>
 <span class="">  461  				if (!addedPartial) {</span>
 <span class="">  462  					await emit({ type: &quot;message_start&quot;, message: { ...finalMessage } });</span>
 <span class="">  463  				}</span>
@@ -1655,9 +1915,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class="">  465  				return finalMessage;</span>
 <span class="">  466  			}</span>
 <span class="">  467  		}</span>
-<span class="">  468  	}</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  468  	}</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;message_end&quot;,
   &quot;message&quot;: {
     &quot;role&quot;: &quot;assistant&quot;,
@@ -1700,11 +1958,36 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
   },
   &quot;streamedUpdates&quot;: 69
 }</pre></details>
-</details>
-<details class="ev g-turn" >
-  <summary><span class="seq">+2273ms</span><span class="turn">turn 2</span><code>turn_end</code><span class="sum">toolResults.length=0</span></summary>
-  <p class="why">The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions) — <code>agent-session.ts:954</code></p>
-  <pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
+</details></details>
+</section>
+<section class="stage s-loop">
+  <header class="stage-head">
+    <span class="step">9</span>
+    <h3>Turn ends · loop decision</h3>
+    <span class="hooks"><code>turn_end</code> <code>agent_before_settle</code></span>
+    
+  </header>
+  <p class="concept">A tool call makes pi run another turn, resending the whole history plus the new messages. turn_end and agent_before_settle let extensions add entries or ask pi to continue.</p>
+  <p class="decision"><b>■ no tool calls</b> → hasMoreToolCalls is false → the agent loop ends. <span class="meta">(outcome=completed)</span></p>
+  
+  <details class="evs"><summary>Events &amp; pi source (2)</summary><details class="ev g-turn">
+  <summary><span class="seq">+952ms</span><code>turn_start</code><span class="sum">turnIndex=1</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:216</code> — A later turn starts: the loop came back because there were tool results</summary><pre class="src"><span class="">  212  				// otherwise one-at-a-time mode would deliver two messages in this turn.</span>
+<span class="">  213  				if (pendingMessages.length === 0) {</span>
+<span class="">  214  					pendingMessages = (await config.getSteeringMessages?.()) || [];</span>
+<span class="">  215  				}</span>
+<span class="hit">  216  				await emit({ type: &quot;turn_start&quot; });</span>
+<span class="">  217  			}</span>
+<span class="">  218  </span>
+<span class="">  219  			// Process prepared and queued messages before the next assistant response.</span>
+<span class="">  220  			for (const message of declareToolChanges(currentContext, [...preparedMessages, ...pendingMessages])) {</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
+  &quot;type&quot;: &quot;turn_start&quot;,
+  &quot;turnIndex&quot;: 1,
+  &quot;timestamp&quot;: 1797874501258
+}</pre></details>
+</details><details class="ev g-turn">
+  <summary><span class="seq">+2273ms</span><code>turn_end</code><span class="sum">toolResults.length=0</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:954</code> — The turn ends and extensions can add entries or ask pi to continue (dispatched from finishTurn at agent-loop.ts:295; pi skips the loop's own turn_end at :296 for extensions)</summary><pre class="src"><span class="">  950  		const toolResultEntryIds = toolResults.flatMap((result) =&gt; {</span>
 <span class="">  951  			const entryId = this._findPersistedMessageEntryId(result);</span>
 <span class="">  952  			return entryId ? [entryId] : [];</span>
 <span class="">  953  		});</span>
@@ -1712,9 +1995,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class="">  955  			{</span>
 <span class="">  956  				type: &quot;turn_end&quot;,</span>
 <span class="">  957  				turnIndex: this._turnIndex,</span>
-<span class="">  958  				message,</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  958  				message,</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;turn_end&quot;,
   &quot;turnIndex&quot;: 1,
   &quot;message&quot;: {
@@ -2408,11 +2689,21 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     &quot;canContinue&quot;: false
   }
 }</pre></details>
-</details>
-<details class="ev g-loop" >
-  <summary><span class="seq">+2274ms</span><span class="turn">turn 2</span><code>agent_end</code><span class="sum">messages.length=5</span></summary>
-  <p class="why">No tool calls and no queued messages: the loop exits — <code>agent-loop.ts:329</code></p>
-  <pre class="src"><span class="">  325  		// No more messages, exit</span>
+</details></details>
+</section></div>
+<section class="stage s-settle" id="stage-settle">
+  <header class="stage-head">
+    <span class="step">10</span>
+    <h3>Pi settles</h3>
+    
+    
+  </header>
+  <p class="concept">No tool calls and no queued messages: the loop exits and pi goes idle. Nothing continues until the next prompt.</p>
+  <p class="decision">Loop ended with 5 messages in the context → Extensions' last chance: outcome=completed, continue=false → Pi is idle</p>
+  
+  <details class="evs"><summary>Events &amp; pi source (3)</summary><details class="ev g-loop">
+  <summary><span class="seq">+2274ms</span><code>agent_end</code><span class="sum">messages.length=5</span></summary>
+  <details class="cite"><summary><code>agent-loop.ts:329</code> — No tool calls and no queued messages: the loop exits</summary><pre class="src"><span class="">  325  		// No more messages, exit</span>
 <span class="">  326  		break;</span>
 <span class="">  327  	}</span>
 <span class="">  328  </span>
@@ -2420,9 +2711,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class="">  330  }</span>
 <span class="">  331  </span>
 <span class="">  332  /**</span>
-<span class="">  333   * Declare tool loadout changes to the model.</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  333   * Declare tool loadout changes to the model.</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;agent_end&quot;,
   &quot;messages&quot;: [
     {
@@ -2568,11 +2857,9 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     }
   ]
 }</pre></details>
-</details>
-<details class="ev g-loop" >
-  <summary><span class="seq">+2275ms</span><span class="turn">turn 2</span><code>agent_before_settle</code><span class="sum">outcome=completed · continue=false</span></summary>
-  <p class="why">Last chance for extensions to add entries or ask pi to continue — <code>agent-session.ts:2154</code></p>
-  <pre class="src"><span class=""> 2150  		this._isBeforeSettle = true;</span>
+</details><details class="ev g-loop">
+  <summary><span class="seq">+2275ms</span><code>agent_before_settle</code><span class="sum">outcome=completed · continue=false</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:2154</code> — Last chance for extensions to add entries or ask pi to continue</summary><pre class="src"><span class=""> 2150  		this._isBeforeSettle = true;</span>
 <span class=""> 2151  		this._abortDuringBeforeSettle = false;</span>
 <span class=""> 2152  		try {</span>
 <span class=""> 2153  			const result = await this._extensionRunner.emitBoundary(</span>
@@ -2580,9 +2867,7 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class=""> 2155  				(entries) =&gt; this._buildBoundaryContext(entries, &quot;agent_before_settle&quot;),</span>
 <span class=""> 2156  			);</span>
 <span class=""> 2157  			this._commitBoundaryDrafts(result.entries);</span>
-<span class=""> 2158  			this._flushPendingCustomMessages();</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 2158  			this._flushPendingCustomMessages();</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;agent_before_settle&quot;,
   &quot;outcome&quot;: &quot;completed&quot;,
   &quot;entries&quot;: [],
@@ -3233,11 +3518,9 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
     &quot;canContinue&quot;: false
   }
 }</pre></details>
-</details>
-<details class="ev g-loop" >
-  <summary><span class="seq">+2276ms</span><span class="turn">turn 2</span><code>agent_settled</code><span class="sum">aborted=false</span></summary>
-  <p class="why">Pi will not continue on its own; the session is idle — <code>agent-session.ts:1172</code></p>
-  <pre class="src"><span class=""> 1168  		this._isAgentRunActive = false;</span>
+</details><details class="ev g-loop">
+  <summary><span class="seq">+2276ms</span><code>agent_settled</code><span class="sum">aborted=false</span></summary>
+  <details class="cite"><summary><code>agent-session.ts:1172</code> — Pi will not continue on its own; the session is idle</summary><pre class="src"><span class=""> 1168  		this._isAgentRunActive = false;</span>
 <span class=""> 1169  		this._isEmittingAgentSettled = true;</span>
 <span class=""> 1170  		try {</span>
 <span class=""> 1171  			const aborted = this._agentRunAbortRequested;</span>
@@ -3245,17 +3528,25 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class=""> 1173  			this._emit({ type: &quot;agent_settled&quot;, aborted });</span>
 <span class=""> 1174  		} finally {</span>
 <span class=""> 1175  			this._isEmittingAgentSettled = false;</span>
-<span class=""> 1176  		}</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class=""> 1176  		}</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;agent_settled&quot;,
   &quot;aborted&quot;: false
 }</pre></details>
-</details>
-<details class="ev g-session" >
-  <summary><span class="seq">+2277ms</span><span class="turn">turn 2</span><code>session_shutdown</code><span class="sum">reason=quit</span></summary>
-  <p class="why">The session ends — <code>runner.ts:270</code></p>
-  <pre class="src"><span class="">  266  export async function emitSessionShutdownEvent(</span>
+</details></details>
+</section>
+<section class="stage s-shutdown" id="stage-shutdown">
+  <header class="stage-head">
+    <span class="step">11</span>
+    <h3>Session ends</h3>
+    <span class="hooks"><code>session_shutdown</code></span>
+    
+  </header>
+  <p class="concept">The session shuts down; extensions get a last event to clean up.</p>
+  
+  
+  <details class="evs"><summary>Events &amp; pi source (1)</summary><details class="ev g-session">
+  <summary><span class="seq">+2277ms</span><code>session_shutdown</code><span class="sum">reason=quit</span></summary>
+  <details class="cite"><summary><code>runner.ts:270</code> — The session ends</summary><pre class="src"><span class="">  266  export async function emitSessionShutdownEvent(</span>
 <span class="">  267  	extensionRunner: ExtensionRunner,</span>
 <span class="">  268  	event: SessionShutdownEvent,</span>
 <span class="">  269  ): Promise&lt;boolean&gt; {</span>
@@ -3263,13 +3554,12 @@ drwxr-xr-x@ 7 tylerreagan  staff  224 Dec 21 09:35 ..
 <span class="">  271  		await extensionRunner.emit(event);</span>
 <span class="">  272  		return true;</span>
 <span class="">  273  	}</span>
-<span class="">  274  	return false;</span></pre>
-  
-  <details class="raw"><summary>raw event</summary><pre>{
+<span class="">  274  	return false;</span></pre></details><details class="raw"><summary>raw event</summary><pre>{
   &quot;type&quot;: &quot;session_shutdown&quot;,
   &quot;reason&quot;: &quot;quit&quot;
 }</pre></details>
-</details>
-
-<p class="meta">Recorded by <code>tracer/first.ts</code> and <code>tracer/last.ts</code>. Extensions run between the two in load order, so a difference between them is what those extensions changed.
-The tracer can't see handlers that only observe, or state an extension keeps to itself.</p>
+</details></details>
+</section></div>
+  
+  <p class="meta foot">Recorded by <code>tracer/first.ts</code> and <code>tracer/last.ts</code>. Extensions run between the two in load order, so a difference between them is what those extensions changed. The tracer can't see handlers that only observe, or state an extension keeps to itself.</p>
+</article>

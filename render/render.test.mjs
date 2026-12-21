@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { EVENTS } from "../tracer/core.ts";
-import { DESCRIPTORS, SITES, render, siteFor } from "./trace-to-html.mjs";
+import { DESCRIPTORS, SITES, render, renderExplorer, siteFor } from "./trace-to-html.mjs";
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const load = (p) => readFileSync(root(p), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -49,6 +49,8 @@ test("committed case-guard shows the blocked rm and the rewritten ls result", ()
   assert.deepEqual({ ...gaps, unpaired: [] }, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
   assert.equal(html.match(/an extension stopped it here/g).length, 1);
   assert.match(html, /<code>\.content\.1: added<\/code>/);
+  assert.match(html, /\[checked by guard\]/);
+  assert.match(html, /execute 14ms/);
 });
 
 test("ponytail's system prompt section shows as an extension layer", () => {
@@ -130,4 +132,18 @@ test("a count mismatch between first and last is reported", () => {
     { phase: "last", seq: 0, t: 0, event: "tool_result", data: { toolName: "bash" } },
   ]);
   assert.deepEqual(gaps.unpaired, ["tool_call (1 first, 0 last)", "tool_result (0 first, 1 last)"]);
+});
+
+test("scenario manifest lists real traces and builds an explorer with tabs and panels", () => {
+  const manifest = JSON.parse(readFileSync(root("labs/scenarios.json"), "utf8"));
+  assert.ok(manifest.length >= 3);
+  for (const s of manifest) assert.ok(existsSync(root(`labs/${s.trace}`)), s.trace);
+  const { html, gaps } = renderExplorer(manifest.map((s) => ({ ...s, records: load(`labs/${s.trace}`) })));
+  assert.equal(html.match(/class="scenario-tab/g).length, manifest.length);
+  assert.equal(html.match(/<article class="scenario"/g).length, manifest.length);
+  assert.ok(html.includes('history.replaceState'));
+  assert.equal(gaps.filter((g) => Object.keys(g.gaps.unmapped).length).length, 0);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, "duplicate element ids across scenarios");
+  for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(target), `missing anchor ${target}`);
 });

@@ -1,6 +1,6 @@
 # Case: ponytail on top of vanilla pi
 
-This uses the same prompt and fixture as [lab 1](../01-the-loop), with the ponytail extension loaded between the two tracers. Compare [`trace.html`](trace.html) with [lab 1's trace](../01-the-loop/trace.html). The pi rows are the same; the purple rows are what ponytail adds.
+This uses the same prompt and fixture as [lab 1](../01-the-loop), with the ponytail extension loaded between the two tracers. Compare [`trace.html`](trace.html) with [lab 1's trace](../01-the-loop/trace.html), or switch scenarios in [`../index.html`](../index.html). The pi steps are the same; the purple layer is what ponytail adds.
 
 What the trace shows ponytail doing in this run:
 - **`before_agent_start`:** adds a `ponytail` section to the system prompt (1997 → 4881 chars). Pi's own sections are unchanged.

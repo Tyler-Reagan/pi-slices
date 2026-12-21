@@ -34,7 +34,7 @@ Open [`trace.html`](trace.html) (rendered from [`trace.jsonl`](trace.jsonl)).
 3. **Neither changes.** The trace shows the same system message and the same `tools` both times. Pi sends tool schemas on every request; the model cannot see a tool that is not in the payload.
 4. **Loop:** the tool call sets `hasMoreToolCalls` (`agent-loop.ts:281`), and the inner `while` (`:192`) runs another turn. **Stop:** request 2's reply has no tool calls, so `hasMoreToolCalls` stays `false` (`:271`). No follow-ups are queued (`:311`), so the loop breaks and emits `agent_end` (`:329`).
 
-**Where an extension can step in** (each is one row in `trace.html`):
+**Where an extension can step in** (each is a purple hook on the map and a step in `trace.html`):
 - `before_agent_start`: once per prompt, can change the system prompt.
 - `context`: every request, can change the messages.
 - `before_provider_request`: every request, can replace the payload.
