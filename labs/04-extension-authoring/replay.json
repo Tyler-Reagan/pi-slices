@@ -1,0 +1,272 @@
+{
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "api": "openai-completions",
+  "turns": [
+    {
+      "request": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n<tools>\n- bash: Execute bash commands (ls, grep, find, etc.)\n\nAdditional tools may be available.\n</tools>\n\n<rules>\n- Use bash for file operations like ls, rg, find\n- You can inspect PI_* environment variables for current model and session details.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>\n\n<docs>\nPi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md\n- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs\n- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>\n\n<model>\nYou are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: deepseek).\n</model>\n\n<cwd>\n/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture\n</cwd>"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the count_words tool (not bash) to count the words in this sentence: pi extensions are small programs. Then report the count."
+              }
+            ]
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "max_tokens": 384000,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+              "parameters": {
+                "type": "object",
+                "required": [
+                  "command",
+                  "timeout"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "description": "Shell command to execute"
+                  },
+                  "timeout": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Timeout in seconds (optional, no default timeout)"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "count_words",
+              "description": "Count the words in a short piece of text.",
+              "parameters": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text whose words should be counted"
+                  }
+                }
+              },
+              "strict": false
+            }
+          }
+        ],
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "response": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175",
+            "name": "count_words",
+            "arguments": {
+              "text": "pi extensions are small programs."
+            }
+          }
+        ],
+        "api": "openai-completions",
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "usage": {
+          "input": 352,
+          "output": 42,
+          "cacheRead": 640,
+          "cacheWrite": 0,
+          "reasoning": 0,
+          "totalTokens": 1034,
+          "cost": {
+            "input": 0.00010559999999999999,
+            "output": 0.0000504,
+            "cacheRead": 0.00000384,
+            "cacheWrite": 0,
+            "total": 0.00015984,
+            "totalFromProvider": false
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1797896077775,
+        "responseId": "d4dd63da-602b-4c29-92fb-f481b3b290d5",
+        "rawStopReason": "tool_calls",
+        "durationMs": 562,
+        "thinkingLevel": "high"
+      }
+    },
+    {
+      "request": {
+        "model": "deepseek-flash",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n<tools>\n- bash: Execute bash commands (ls, grep, find, etc.)\n\nAdditional tools may be available.\n</tools>\n\n<rules>\n- Use bash for file operations like ls, rg, find\n- You can inspect PI_* environment variables for current model and session details.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>\n\n<docs>\nPi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/README.md\n- Additional docs: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/docs\n- Examples: /Users/tylerreagan/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.\n</docs>\n\n<model>\nYou are powered by the model DeepSeek V4.1 Flash (id: deepseek-flash, provider: deepseek).\n</model>\n\n<cwd>\n/Users/tylerreagan/Projects/pi-slices/labs/01-the-loop/fixture\n</cwd>"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Call the count_words tool (not bash) to count the words in this sentence: pi extensions are small programs. Then report the count."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175",
+                "type": "function",
+                "function": {
+                  "name": "count_words",
+                  "arguments": "{\"text\":\"pi extensions are small programs.\"}"
+                }
+              }
+            ],
+            "reasoning_content": ""
+          },
+          {
+            "role": "tool",
+            "content": "The text has 5 words.\n[tagged by authoring lab]",
+            "tool_call_id": "call_00_ET_6AvxyzFIVQkl2axakPvp6175"
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "max_tokens": 384000,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "bash",
+              "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+              "parameters": {
+                "type": "object",
+                "required": [
+                  "command",
+                  "timeout"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "description": "Shell command to execute"
+                  },
+                  "timeout": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "description": "Timeout in seconds (optional, no default timeout)"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "count_words",
+              "description": "Count the words in a short piece of text.",
+              "parameters": {
+                "type": "object",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text whose words should be counted"
+                  }
+                }
+              },
+              "strict": false
+            }
+          }
+        ],
+        "thinking": {
+          "type": "enabled"
+        },
+        "reasoning_effort": "high"
+      },
+      "response": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "The tool returned 5 words. Report it. Note the trailing tag? It says \"[tagged by authoring lab]\". Probably just report count. Maybe note the odd tag? The instruction: report the count. I'll report 5. Could mention the annotation appended by tool output. Keep concise.",
+            "thinkingSignature": "reasoning_content"
+          },
+          {
+            "type": "text",
+            "text": "The count is **5** words.\n\n(Tool output also included an unexpected trailing annotation: `[tagged by authoring lab]` — flagging in case that's worth noting.)"
+          }
+        ],
+        "api": "openai-completions",
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "usage": {
+          "input": 164,
+          "output": 101,
+          "cacheRead": 896,
+          "cacheWrite": 0,
+          "reasoning": 62,
+          "totalTokens": 1161,
+          "cost": {
+            "input": 0.000049199999999999997,
+            "output": 0.00012119999999999999,
+            "cacheRead": 0.000005376,
+            "cacheWrite": 0,
+            "total": 0.000175776,
+            "totalFromProvider": false
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1797896078343,
+        "responseId": "2b02a538-b79d-4494-902c-f5e4bb625070",
+        "rawStopReason": "stop",
+        "durationMs": 758,
+        "thinkingLevel": "high"
+      }
+    }
+  ]
+}

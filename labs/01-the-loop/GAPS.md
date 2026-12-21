@@ -40,3 +40,7 @@ Two wire formats are now recorded: DeepSeek chat-completions (`01-the-loop`, `ca
 ## 6. Drift
 
 The `agent-loop.ts` line citations in the lab answer key are not drift-tested; they are verified against the committed pi 1.10.0 snapshot but not re-checked automatically when pi moves.
+
+## 7. Replay re-emits recorded provider payloads
+
+`replay.json` stores each turn's provider request and assistant message from a live trace. Offline replay re-emits them verbatim while still running the real pi loop and tools. So an extension edit to the tool output or `tool_result` hook appears in the new `tool_result`/`context` events, but an edit to the tool schema, prompt, or other provider-visible content does **not** appear in the replayed provider request, and the assistant reply stays the recorded one. Prompt/schema edits need `--live`, then `extract-replay.mjs` to refresh the fixture. Lab 04's exercises walk through this.

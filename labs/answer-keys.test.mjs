@@ -370,6 +370,81 @@ test("03-anthropic-wire matches the answer key", () => {
   );
 });
 
+test("04-extension-authoring matches the authoring answer key", () => {
+  const lab = "04-extension-authoring";
+  const at = (fact) => `${lab}: ${fact}`;
+  const { meta, records } = loadLab(lab);
+  const extensionPath = fileURLToPath(new URL("./04-extension-authoring/extension.ts", import.meta.url));
+
+  assert.deepEqual(
+    meta.loadout.tools.map((t) => t.name),
+    ["bash", "count_words"],
+    at("expected bash and count_words in loadout tools"),
+  );
+  assert.equal(meta.loadout.tools[0].source, "builtin", at("expected bash to be builtin"));
+  const countTool = meta.loadout.tools.find((t) => t.name === "count_words");
+  assert.equal(countTool.path, extensionPath, at("expected count_words path to point at the lab extension"));
+  assert.equal(countTool.source, "cli", at("expected CLI-loaded extension tool source to be cli"));
+  assert.deepEqual(meta.loadout.activeTools, ["bash", "count_words"], at("expected both tools active"));
+  const countCommand = meta.loadout.commands.find((c) => c.name === "count");
+  assert.ok(countCommand, at("expected /count command in loadout"));
+  assert.equal(countCommand.source, "extension", at("expected /count source extension"));
+  assert.equal(countCommand.path, extensionPath, at("expected /count path to point at the lab extension"));
+
+  const { requests, contexts } = assertLoopShape(at, records);
+  const payloads = requests.map((r) => r.data.payload);
+  for (const [i, payload] of payloads.entries()) {
+    assert.deepEqual(toolNames(payload), ["bash", "count_words"], at(`request ${i + 1} tools`));
+    const schema = payload.tools.find((t) => t.function?.name === "count_words").function;
+    assert.equal(schema.description, "Count the words in a short piece of text.", at("tool description"));
+    assert.deepEqual(schema.parameters.required, ["text"], at("expected text as required parameter"));
+    assert.equal(schema.parameters.properties.text.type, "string", at("expected text string parameter"));
+  }
+
+  const assistantMessages = effective(records, "message_end")
+    .filter((r) => r.data.message?.role === "assistant")
+    .map((r) => r.data.message);
+  assert.equal(assistantMessages.length, 2, at("expected 2 assistant messages"));
+  assert.deepEqual(
+    assistantMessages.map((m) => m.stopReason),
+    ["toolUse", "stop"],
+    at("expected stop reasons toolUse then stop"),
+  );
+  const toolCall = assistantMessages[0].content.find((b) => b.type === "toolCall");
+  assert.ok(toolCall, at("expected canonical assistant toolCall"));
+  assert.equal(toolCall.name, "count_words", at("expected count_words toolCall"));
+  assert.match(toolCall.arguments.text, /pi extensions are small programs\./, at("expected prompt sentence in arguments"));
+
+  const toolResultPairs = pairs(records, "tool_result");
+  assert.equal(toolResultPairs.length, 1, at("expected 1 tool_result pair"));
+  const firstResult = toolResultPairs[0].first.data;
+  const lastResult = toolResultPairs[0].last.data;
+  assert.equal(firstResult.toolName, "count_words", at("expected tool_result to be for count_words"));
+  const firstText = firstResult.content.map((b) => b.text).join("\n");
+  const lastText = lastResult.content.map((b) => b.text).join("\n");
+  assert.equal(firstText, "The text has 5 words.", at("expected first-phase tool result before the hook"));
+  assert.equal(lastText, "The text has 5 words.\n[tagged by authoring lab]", at("expected last-phase tool result to include the hook tag"));
+  assert.equal(lastResult.details.count, 5, at("expected details count to survive the hook"));
+
+  const contextToolResult = contexts[1].data.messages.at(-1);
+  assert.equal(contextToolResult.role, "toolResult", at("expected canonical toolResult message"));
+  assert.equal(contextToolResult.toolName, "count_words", at("expected canonical toolResult toolName"));
+  assert.match(
+    contextToolResult.content.map((b) => b.text).join("\n"),
+    /\[tagged by authoring lab\]/,
+    at("expected canonical toolResult to carry the hook tag"),
+  );
+
+  const secondRequest = payloads[1];
+  const wireAssistant = secondRequest.messages.find((m) => m.role === "assistant" && m.tool_calls);
+  assert.ok(wireAssistant, at("expected wire assistant tool_calls in request 2"));
+  assert.equal(wireAssistant.tool_calls[0].function.name, "count_words", at("expected count_words on the wire"));
+  const wireTool = secondRequest.messages.find((m) => m.role === "tool");
+  assert.ok(wireTool, at("expected wire tool message in request 2"));
+  assert.equal(wireTool.tool_call_id, toolCall.id, at("expected wire tool_call_id to match toolCall id"));
+  assert.match(wireTool.content, /\[tagged by authoring lab\]/, at("expected request 2 tool result to carry the hook tag"));
+});
+
 test("02-discovery matches the answer key", () => {
   const lab = "02-discovery";
   const at = (fact) => `${lab}: ${fact}`;

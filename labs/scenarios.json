@@ -53,5 +53,18 @@
       "extensions": [],
       "replay": "03-anthropic-wire/replay.json"
     }
+  },
+  {
+    "id": "04-extension-authoring",
+    "name": "Authoring: a tiny extension",
+    "description": "A small extension that registers a tool and a command and tags a tool result. Start here to edit an extension and see its effects in a trace.",
+    "trace": "04-extension-authoring/trace.jsonl",
+    "record": {
+      "cwd": "01-the-loop/fixture",
+      "tools": "bash,count_words",
+      "prompt": "Call the count_words tool (not bash) to count the words in this sentence: pi extensions are small programs. Then report the count.",
+      "extensions": ["04-extension-authoring/extension.ts"],
+      "replay": "04-extension-authoring/replay.json"
+    }
   }
 ]
