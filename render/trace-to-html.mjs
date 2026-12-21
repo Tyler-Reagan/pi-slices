@@ -136,7 +136,8 @@ export function render(records) {
 
   // The extension layer for one hook: what changed between the first and last tracer, on the descriptor's compare paths.
   const extLayer = (e, pair, desc) => {
-    if (!desc?.compare || !pair) return "";
+    if (!desc?.compare || !last.length) return "";
+    if (!pair) return `<div class="ext-layer"><b>Extension layer</b> — the last tracer never saw this event, so an extension stopped it here (blocked the call or handled the input).</div>`;
     const pick = (d) => Object.fromEntries(desc.compare.map((p) => [p, get(d, p)]));
     const before = pick(e.data), after = pick(pair.data);
     const paths = diffPaths(before, after);
@@ -203,7 +204,7 @@ export function render(records) {
     gaps.noLast && "No <code>last</code> phase: the extension layer can't be computed. Record with <code>-e tracer/first.ts ... -e tracer/last.ts</code>.",
     Object.keys(gaps.unmapped).length && `Events not in <code>render/events.json</code>: ${list(gaps.unmapped)}.`,
     Object.keys(gaps.noSite).length && `Events with no pi ${esc(SITES.pi)} source citation: ${list(gaps.noSite)}.`,
-    gaps.unpaired.length && `First and last counts differ, so extension layers after this point may be misattributed: ${gaps.unpaired.map(esc).join(", ")}.`,
+    gaps.unpaired.length && `First and last counts differ (an extension stopped or added events): ${gaps.unpaired.map(esc).join(", ")}.`,
     gaps.viewErrors && `${gaps.viewErrors} row(s) fell back to raw data because a view failed.`,
   ].filter(Boolean);
   const banner = gaps.noLast ? `<p class="banner">Extension layer unavailable: this trace has no <code>last</code> phase.</p>` : "";

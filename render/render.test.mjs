@@ -87,7 +87,8 @@ test("an extension rewriting a message or asking to continue shows a layer", () 
 test("a blocked tool call doesn't borrow the next call's last record", () => {
   const call = (phase, seq, id, command) => ({ phase, seq, t: seq, event: "tool_call", data: { toolName: "bash", toolCallId: id, input: { command } } });
   const { html, gaps } = render([call("first", 0, "a", "rm -rf /"), call("first", 1, "b", "ls"), call("last", 0, "b", "ls")]);
-  assert.doesNotMatch(html, /class="ext-layer"/);
+  assert.equal(html.match(/class="ext-layer"/g).length, 1);
+  assert.match(html, /an extension stopped it here/);
   assert.deepEqual(gaps.unpaired, ["tool_call a (1 first, 0 last)"]);
 });
 
