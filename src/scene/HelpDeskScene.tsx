@@ -220,13 +220,7 @@ function CaseWall() {
   );
 }
 
-function PrinterPaper({
-  packetNumber,
-  paperProgress,
-}: {
-  packetNumber: 1 | 2;
-  paperProgress: number;
-}) {
+function PrinterPaper({ paperProgress }: { paperProgress: number }) {
   return (
     <Block
       args={[0.62, 0.025, 0.72]}
@@ -253,11 +247,7 @@ function PrinterBench({
       <Block args={[0.8, 0.08, 0.06]} position={[0, 1.42, 0.44]} color="#101720" />
       <Block args={[0.9, 0.05, 0.5]} position={[0, 0.96, 0.58]} color="#2a3440" />
       {packet ? (
-        <PrinterPaper
-          key={packet.number}
-          packetNumber={packet.number}
-          paperProgress={paperProgress}
-        />
+        <PrinterPaper key={packet.number} paperProgress={paperProgress} />
       ) : null}
     </>
   );
@@ -341,7 +331,7 @@ function Records() {
   );
 }
 
-function Workshop({ workshop }: { workshop: ReplayState["workshop"] }) {
+function Workshop() {
   return (
     <>
       <Block args={[2.4, 0.16, 1.3]} position={[0, 0.86, 0]} color="#4a3525" />
@@ -404,7 +394,7 @@ function buildDeskLabels(
   const labels: DeskLabel[] = [
     {
       key: "case-wall",
-      position: offset(CASE_WALL_POS, [0, 3.25, 0.15]),
+      position: offset(CASE_WALL_POS, [0, 3.85, 0.15]),
       title: objectLabel("case-wall"),
       selected: selectedId === "case-wall",
       detail: (
@@ -475,10 +465,19 @@ function buildDeskLabels(
     },
     {
       key: "checkpoints",
-      position: offset(CHECKPOINTS_POS, [0, 2.3, 0]),
+      position: offset(CHECKPOINTS_POS, [1.9, 2.78, 0]),
       title: objectLabel("checkpoints"),
-      detail: "inert · not wired",
       selected: selectedId === "checkpoints",
+      detail: (
+        <>
+          <span>inert · not wired</span>
+          <ul className="checkpoint-list">
+            {CHECKPOINTS.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </>
+      ),
     },
   );
 
@@ -492,20 +491,6 @@ function buildDeskLabels(
       opacity: 0.25 + repProgress * 0.75,
     });
   }
-
-  CHECKPOINTS.forEach((name, index) => {
-    labels.push({
-      key: `checkpoint-${name}`,
-      position: offset(CHECKPOINTS_POS, [
-        -1.3 + index * 0.65,
-        SOCKET_HEIGHTS[index] + 0.42,
-        0.26,
-      ]),
-      title: name,
-      small: true,
-      selected: selectedId === "checkpoints",
-    });
-  });
 
   labels.push({
     key: "pi-badge",
@@ -658,7 +643,7 @@ export function HelpDeskScene({ state, selectedId, onSelect }: {
           selectedId={selectedId}
           onSelect={onSelect}
         >
-          <Workshop workshop={state.workshop} />
+          <Workshop />
         </Station>
 
         <Station

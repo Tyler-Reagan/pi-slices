@@ -418,6 +418,19 @@ a:focus-visible,
   text-align: left;
 }
 
+.checkpoint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+  line-height: 1.2;
+}
+
 .case-note {
   max-width: 180px;
   padding: 2px 3px;
