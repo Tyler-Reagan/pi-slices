@@ -6,7 +6,7 @@
 import { appendFileSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const EVENTS = [
+export const EVENTS = [
   "session_start", "input", "before_agent_start", "agent_start", "turn_start",
   "context", "context_with_system", "before_provider_request", "message_end",
   "tool_execution_start", "tool_call", "tool_result", "tool_execution_end",

@@ -1,0 +1,31 @@
+{
+  "pi": "1.10.0",
+  "snapshot": "snapshot/pi-1.10.0",
+  "sites": {
+    "session_start": [{ "file": "agent-session.ts", "line": 3522, "why": "The session starts and extensions are told" }],
+    "input": [{ "file": "agent-session.ts", "line": 2182, "why": "Extensions can intercept or rewrite the user's text before anything else" }],
+    "before_agent_start": [{ "file": "agent-session.ts", "line": 2066, "why": "Pi builds the system prompt; extensions can add sections or replace it" }],
+    "agent_start": [{ "file": "agent-loop.ts", "line": 126, "why": "The low-level loop starts" }],
+    "turn_start": [
+      { "when": { "data.turnIndex": 0 }, "file": "agent-loop.ts", "line": 127, "why": "The first turn starts right after agent_start" },
+      { "file": "agent-loop.ts", "line": 216, "why": "A later turn starts: the loop came back because there were tool results" }
+    ],
+    "message_end": [
+      { "when": { "data.message.role": "assistant" }, "file": "agent-loop.ts", "line": 477, "why": "The model's reply is complete and pushed onto the context" },
+      { "when": { "data.message.role": "toolResult" }, "file": "agent-loop.ts", "line": 951, "why": "A tool result message is created and added to the context" },
+      { "file": "agent-loop.ts", "line": 130, "why": "The prompt messages (system + user) are added to the context" }
+    ],
+    "context": [{ "file": "runner.ts", "line": 1327, "why": "Extensions see the conversation, without system messages, and can change it (called via sdk.ts:431)" }],
+    "context_with_system": [{ "file": "runner.ts", "line": 1353, "why": "Extensions see the full transcript, system message included" }],
+    "before_provider_request": [{ "file": "sdk.ts", "line": 377, "why": "Extensions see the exact provider payload just before it is sent" }],
+    "tool_execution_start": [{ "file": "agent-loop.ts", "line": 604, "why": "Pi starts running the tool call (parallel mode, the default)" }],
+    "tool_call": [{ "file": "agent-session.ts", "line": 756, "why": "Extensions can block the call or patch its input" }],
+    "tool_result": [{ "file": "agent-session.ts", "line": 778, "why": "Extensions can rewrite the tool result" }],
+    "tool_execution_end": [{ "file": "agent-loop.ts", "line": 924, "why": "The tool call is finished" }],
+    "turn_end": [{ "file": "agent-loop.ts", "line": 296, "why": "The turn ends; tool results mean the loop goes around again" }],
+    "agent_end": [{ "file": "agent-loop.ts", "line": 329, "why": "No tool calls and no queued messages: the loop exits" }],
+    "agent_before_settle": [{ "file": "agent-session.ts", "line": 2154, "why": "Last chance for extensions to add entries or ask pi to continue" }],
+    "agent_settled": [{ "file": "agent-session.ts", "line": 1172, "why": "Pi will not continue on its own; the session is idle" }],
+    "session_shutdown": [{ "file": "runner.ts", "line": 270, "why": "The session ends" }]
+  }
+}

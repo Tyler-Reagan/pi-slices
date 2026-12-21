@@ -1,0 +1,21 @@
+{
+  "loadout": { "origin": "tracer", "view": "loadout" },
+  "session_start": { "group": "session", "summary": ["reason"] },
+  "input": { "group": "session", "summary": ["text"], "compare": ["text"] },
+  "before_agent_start": { "group": "session", "view": "system_prompt", "compare": ["systemPrompt", "systemPromptOptions.sections"] },
+  "agent_start": { "group": "loop" },
+  "turn_start": { "group": "turn", "summary": ["turnIndex"] },
+  "message_end": { "group": "message", "view": "message" },
+  "context": { "group": "context", "view": "messages", "compare": ["messages"] },
+  "context_with_system": { "group": "context", "view": "messages", "compare": ["messages"] },
+  "before_provider_request": { "group": "request", "view": "payload", "compare": ["payload"], "open": true },
+  "tool_execution_start": { "group": "tool", "summary": ["toolName", "args"] },
+  "tool_call": { "group": "tool", "summary": ["toolName", "input"], "compare": ["input"] },
+  "tool_result": { "group": "tool", "summary": ["toolName", "isError"], "compare": ["content", "isError"] },
+  "tool_execution_end": { "group": "tool", "summary": ["toolName", "isError"] },
+  "turn_end": { "group": "turn", "summary": ["toolResults.length"] },
+  "agent_end": { "group": "loop", "summary": ["messages.length"] },
+  "agent_before_settle": { "group": "loop", "summary": ["outcome", "continue"] },
+  "agent_settled": { "group": "loop", "summary": ["aborted"] },
+  "session_shutdown": { "group": "session", "summary": ["reason"] }
+}

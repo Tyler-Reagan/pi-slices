@@ -1,0 +1,71 @@
+// Run: node --test render/*.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { EVENTS } from "../tracer/core.ts";
+import { DESCRIPTORS, SITES, render, siteFor } from "./trace-to-html.mjs";
+
+const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const load = (p) => readFileSync(root(p), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const KEYS = new Set(["origin", "group", "summary", "view", "compare", "open"]);
+
+test("every traced pi event has a descriptor and a pi source citation", () => {
+  assert.ok(EVENTS.length > 0);
+  for (const name of EVENTS) {
+    assert.ok(DESCRIPTORS[name], `no descriptor for ${name}`);
+    assert.ok(SITES.sites[name]?.some((r) => !r.when), `no default site for ${name}`);
+  }
+});
+
+test("descriptors use only known keys, and cited files exist", () => {
+  for (const [name, d] of Object.entries(DESCRIPTORS)) {
+    for (const k of Object.keys(d)) assert.ok(KEYS.has(k), `${name}: unknown key ${k}`);
+  }
+  for (const rules of Object.values(SITES.sites)) {
+    for (const r of rules) assert.ok(existsSync(root(`${SITES.snapshot}/${r.file}`)), r.file);
+  }
+});
+
+test("site rules pick the variant from event data", () => {
+  assert.equal(siteFor({ event: "turn_start", data: { turnIndex: 0 } }).line, 127);
+  assert.equal(siteFor({ event: "turn_start", data: { turnIndex: 1 } }).line, 216);
+  assert.equal(siteFor({ event: "message_end", data: { message: { role: "toolResult" } } }).line, 951);
+  assert.equal(siteFor({ event: "message_end", data: { message: { role: "user" } } }).line, 130);
+});
+
+for (const lab of ["01-the-loop", "case-ponytail"]) {
+  test(`committed lab ${lab} renders with no gaps`, () => {
+    const { gaps } = render(load(`labs/${lab}/trace.jsonl`));
+    assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
+  });
+}
+
+test("ponytail's system prompt section shows as an extension layer", () => {
+  const { html } = render(load("labs/case-ponytail/trace.jsonl"));
+  assert.match(html, /Added system prompt section\(s\): <code>ponytail<\/code>/);
+});
+
+test("an unknown event, a broken view and a missing last phase degrade instead of throwing", () => {
+  const records = [
+    { phase: "first", seq: 0, t: 0, event: "session_start", data: { reason: "startup" } },
+    { phase: "first", seq: 1, t: 1, event: "brand_new_event", data: { x: "<b>" } },
+    { phase: "first", seq: 2, t: 2, event: "message_end", data: {} },
+  ];
+  const { html, gaps } = render(records);
+  assert.deepEqual(gaps.unmapped, { brand_new_event: 1 });
+  assert.equal(gaps.viewErrors, 1);
+  assert.ok(gaps.noLast);
+  assert.match(html, /<span class="badge">unmapped<\/span>/);
+  assert.match(html, /Extension layer unavailable/);
+  assert.match(html, /&lt;b&gt;/);
+  assert.doesNotMatch(html, /class="ext-layer"/);
+});
+
+test("a count mismatch between first and last is reported", () => {
+  const { gaps } = render([
+    { phase: "first", seq: 0, t: 0, event: "tool_call", data: { toolName: "bash", input: {} } },
+    { phase: "last", seq: 0, t: 0, event: "tool_result", data: { toolName: "bash" } },
+  ]);
+  assert.deepEqual(gaps.unpaired, ["tool_call (1 first, 0 last)", "tool_result (0 first, 1 last)"]);
+});
