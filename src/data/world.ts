@@ -41,7 +41,7 @@ export const WORLD_OBJECTS: readonly DeskObject[] = [
   {
     id: "printer",
     label: "Printer bench",
-    role: "The request assembler that prints one fresh packet per model call from the active thread, system prompt, tool forms, and skill index.",
+    role: "Scripted fixture (not live pi): the request assembler prints one fresh packet per model call from the active thread, a fixed policy header, fixed tool forms, and a fixed two-title skill index — not a live buildSystemPrompt or skill catalog call.",
     sources: [
       { file: "pi-agent-core/src/agent-loop.ts", start: 389, end: 417 },
       { file: "pi-ai/src/utils/transcript.ts", start: 10, end: 34 },
@@ -70,7 +70,7 @@ export const WORLD_OBJECTS: readonly DeskObject[] = [
   {
     id: "workshop",
     label: "Workshop",
-    role: "The bash tool bench where the harness runs a shell command and pins the result back to the case.",
+    role: "Scripted fixture (not live pi): the bash bench returns a fixed result for ls -1 and pins it back to the case.",
     sources: [
       { file: "pi-coding-agent/src/core/tools/bash.ts", start: 40, end: 45 },
       { file: "pi-coding-agent/src/core/tools/bash.ts", start: 283, end: 310 },

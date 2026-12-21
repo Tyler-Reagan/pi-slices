@@ -1,19 +1,44 @@
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { PerspectiveCamera, Vector3 } from "three";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ThreadMessage } from "../data/case";
 import type { ReplayState } from "../data/replay";
 import { CHECKPOINTS, WORLD_OBJECTS, type DeskObjectId } from "../data/world";
 
 type Vec3 = [number, number, number];
 
+const CAMERA_POSITION: Vec3 = [9.5, 7.5, 13.5];
+const CAMERA_FOV = 42;
+const CAMERA_NEAR = 0.1;
+const CAMERA_FAR = 100;
+
+const CASE_WALL_POS: Vec3 = [-5.4, 0, -3.4];
+const PRINTER_POS: Vec3 = [-4.2, 0, 0.4];
+const REP_BOOTH_POS: Vec3 = [0.4, 0, -3.2];
+const RECORDS_POS: Vec3 = [5, 0, -3.6];
+const WORKSHOP_POS: Vec3 = [4.6, 0, 0.4];
+const CHECKPOINTS_POS: Vec3 = [-1.5, 0, 3.05];
+const PI_BADGE_POS: Vec3 = [2.5, 0, 3.2];
+const SOCKET_HEIGHTS = [0.75, 1.15, 1.45, 1.15, 0.75];
+
 type SceneLabelProps = {
+  x: number;
+  y: number;
+  title: string;
+  detail?: ReactNode;
+  selected?: boolean;
+  small?: boolean;
+  opacity?: number;
+};
+
+type DeskLabel = {
+  key: string;
   position: Vec3;
   title: string;
   detail?: ReactNode;
   selected?: boolean;
   small?: boolean;
-  style?: CSSProperties;
+  opacity?: number;
 };
 
 type StationProps = {
@@ -37,12 +62,13 @@ function objectLabel(id: DeskObjectId): string {
 }
 
 function SceneLabel({
-  position,
+  x,
+  y,
   title,
   detail,
   selected = false,
   small = false,
-  style,
+  opacity = 1,
 }: SceneLabelProps) {
   const className = [
     "scene-label",
@@ -53,19 +79,17 @@ function SceneLabel({
     .join(" ");
 
   return (
-    <Html
-      position={position}
-      center
-      pointerEvents="none"
-      style={{ pointerEvents: "none", ...style }}
-      className={className}
-    >
+    <div className={className} style={{ left: `${x}px`, top: `${y}px`, opacity }}>
       <div className="scene-label__card">
         <span className="scene-label__title">{title}</span>
         {detail ? <div className="scene-label__detail">{detail}</div> : null}
       </div>
-    </Html>
+    </div>
   );
+}
+
+function offset(base: Vec3, local: Vec3): Vec3 {
+  return [base[0] + local[0], base[1] + local[1], base[2] + local[2]];
 }
 
 function Block({ args, position, color, rotation }: BlockProps) {
@@ -99,15 +123,22 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-function useOneShotProgress(reducedMotion: boolean, duration: number): number {
-  const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
+function useOneShotProgress(
+  key: string | number | null,
+  reducedMotion: boolean,
+  duration: number,
+): number {
+  const [progress, setProgress] = useState(0);
+  const [progressKey, setProgressKey] = useState<string | number | null>(null);
 
   useEffect(() => {
-    if (reducedMotion) {
+    if (key === null || reducedMotion) {
+      setProgressKey(key);
       setProgress(1);
       return;
     }
 
+    setProgressKey(key);
     setProgress(0);
     const start = performance.now();
     let frame = 0;
@@ -123,9 +154,10 @@ function useOneShotProgress(reducedMotion: boolean, duration: number): number {
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [reducedMotion, duration]);
+  }, [key, reducedMotion, duration]);
 
-  return reducedMotion ? 1 : progress;
+  if (reducedMotion || key === null) return 1;
+  return progressKey === key ? progress : 0;
 }
 
 function SelectionRing({ radius }: { radius: number }) {
@@ -177,80 +209,40 @@ function noteText(message: ThreadMessage): string {
   }
 }
 
-function CaseWall({ thread, selected }: { thread: ThreadMessage[]; selected: boolean }) {
+function CaseWall() {
   return (
     <>
       <Block args={[0.16, 0.9, 0.16]} position={[-1.35, 0.45, 0]} color="#3b2a1f" />
       <Block args={[0.16, 0.9, 0.16]} position={[1.35, 0.45, 0]} color="#3b2a1f" />
       <Block args={[3.2, 2.2, 0.16]} position={[0, 1.9, 0]} color="#3b2a1f" />
       <Block args={[2.95, 1.95, 0.06]} position={[0, 1.9, 0.1]} color="#d8c8a8" />
-      <SceneLabel
-        position={[0, 3.25, 0.15]}
-        title={objectLabel("case-wall")}
-        selected={selected}
-        detail={
-          <ul className="case-notes">
-            {thread.map((message, index) => (
-              <li
-                key={`${message.timestamp}-${index}`}
-                className={`case-note case-note--${message.role}`}
-              >
-                {noteText(message)}
-              </li>
-            ))}
-          </ul>
-        }
-      />
     </>
   );
 }
 
 function PrinterPaper({
   packetNumber,
-  selected,
-  reducedMotion,
+  paperProgress,
 }: {
   packetNumber: 1 | 2;
-  selected: boolean;
-  reducedMotion: boolean;
+  paperProgress: number;
 }) {
-  const paperProgress = useOneShotProgress(reducedMotion, 520);
-
   return (
-    <>
-      <Block
-        args={[0.62, 0.025, 0.72]}
-        position={[
-          0,
-          1.44 + paperProgress * 0.24,
-          0.44 + paperProgress * 0.14,
-        ]}
-        rotation={[-0.95 + paperProgress * 0.6, 0, 0]}
-        color="#f3e8d0"
-      />
-      <SceneLabel
-        position={[
-          0,
-          1.72 + paperProgress * 0.33,
-          0.46 + paperProgress * 0.16,
-        ]}
-        title={`Packet #${packetNumber}`}
-        small
-        selected={selected}
-        style={{ opacity: 0.25 + paperProgress * 0.75 }}
-      />
-    </>
+    <Block
+      args={[0.62, 0.025, 0.72]}
+      position={[0, 1.44 + paperProgress * 0.24, 0.44 + paperProgress * 0.14]}
+      rotation={[-0.95 + paperProgress * 0.6, 0, 0]}
+      color="#f3e8d0"
+    />
   );
 }
 
 function PrinterBench({
   packet,
-  selected,
-  reducedMotion,
+  paperProgress,
 }: {
   packet: ReplayState["packet"];
-  selected: boolean;
-  reducedMotion: boolean;
+  paperProgress: number;
 }) {
   return (
     <>
@@ -264,40 +256,24 @@ function PrinterBench({
         <PrinterPaper
           key={packet.number}
           packetNumber={packet.number}
-          selected={selected}
-          reducedMotion={reducedMotion}
+          paperProgress={paperProgress}
         />
       ) : null}
-      <SceneLabel
-        position={[0, 2.8, 0]}
-        title={objectLabel("printer")}
-        detail={packet ? `Packet #${packet.number}` : "idle"}
-        selected={selected}
-      />
     </>
   );
 }
 
 function RepOccupant({
   rep,
-  selected,
-  reducedMotion,
+  repProgress,
 }: {
   rep: NonNullable<ReplayState["rep"]>;
-  selected: boolean;
-  reducedMotion: boolean;
+  repProgress: number;
 }) {
-  const repProgress = useOneShotProgress(reducedMotion, 420);
+  const scale = 0.86 + repProgress * 0.14;
 
   return (
-    <group
-      position={[0, 0.15 + (1 - repProgress) * 0.16, 0.15]}
-      scale={[
-        0.86 + repProgress * 0.14,
-        0.86 + repProgress * 0.14,
-        0.86 + repProgress * 0.14,
-      ]}
-    >
+    <group position={[0, 0.15 + (1 - repProgress) * 0.16, 0.15]} scale={[scale, scale, scale]}>
       <mesh position={[0, 1.1, 0]}>
         <cylinderGeometry args={[0.38, 0.44, 0.95, 12]} />
         <meshStandardMaterial
@@ -309,25 +285,16 @@ function RepOccupant({
         <sphereGeometry args={[0.25, 16, 12]} />
         <meshStandardMaterial color="#e7c9a9" roughness={0.8} />
       </mesh>
-      <SceneLabel
-        position={[0, 2.05 + repProgress * 0.15, 0.1]}
-        title={rep.id}
-        small
-        selected={selected}
-        style={{ opacity: 0.25 + repProgress * 0.75 }}
-      />
     </group>
   );
 }
 
 function RepBooth({
   rep,
-  selected,
-  reducedMotion,
+  repProgress,
 }: {
   rep: ReplayState["rep"];
-  selected: boolean;
-  reducedMotion: boolean;
+  repProgress: number;
 }) {
   return (
     <>
@@ -347,24 +314,13 @@ function RepBooth({
         />
       </mesh>
       {rep ? (
-        <RepOccupant
-          key={rep.id}
-          rep={rep}
-          selected={selected}
-          reducedMotion={reducedMotion}
-        />
+        <RepOccupant key={rep.id} rep={rep} repProgress={repProgress} />
       ) : null}
-      <SceneLabel
-        position={[0, 3.2, 0]}
-        title={objectLabel("rep-booth")}
-        detail={rep ? "occupied" : "sealed · empty"}
-        selected={selected}
-      />
     </>
   );
 }
 
-function Records({ selected }: { selected: boolean }) {
+function Records() {
   return (
     <>
       <Block args={[2.2, 0.9, 1.2]} position={[0, 0.45, 0]} color="#3b4654" />
@@ -381,23 +337,11 @@ function Records({ selected }: { selected: boolean }) {
       <Block args={[0.46, 0.015, 0.025]} position={[0, 0.955, 0.1]} color="#6b7280" />
       <Block args={[0.36, 0.015, 0.025]} position={[-0.05, 0.955, 0.22]} color="#6b7280" />
       <Block args={[0.3, 0.015, 0.025]} position={[-0.08, 0.955, 0.34]} color="#6b7280" />
-      <SceneLabel
-        position={[0, 3.0, 0]}
-        title={objectLabel("records")}
-        detail="read form · idle"
-        selected={selected}
-      />
     </>
   );
 }
 
-function Workshop({
-  workshop,
-  selected,
-}: {
-  workshop: ReplayState["workshop"];
-  selected: boolean;
-}) {
+function Workshop({ workshop }: { workshop: ReplayState["workshop"] }) {
   return (
     <>
       <Block args={[2.4, 0.16, 1.3]} position={[0, 0.86, 0]} color="#4a3525" />
@@ -405,56 +349,30 @@ function Workshop({
       <Block args={[0.16, 0.84, 0.16]} position={[0.98, 0.42, 0]} color="#35261b" />
       <Block args={[1.5, 0.85, 0.8]} position={[0, 1.38, -0.15]} color="#4b5563" />
       <Block args={[1.04, 0.59, 0.04]} position={[0, 1.55, 0.27]} color="#0b1220" />
-      <SceneLabel
-        position={[0, 2.65, 0]}
-        title={objectLabel("workshop")}
-        selected={selected}
-        detail={
-          <>
-            <span>{`${workshop.command} · ${workshop.status}`}</span>
-            {workshop.status === "done" && workshop.output ? (
-              <pre className="scene-output">{workshop.output}</pre>
-            ) : null}
-          </>
-        }
-      />
     </>
   );
 }
 
-function ExtensionCheckpoints({ selected }: { selected: boolean }) {
-  const socketHeights = [0.75, 1.15, 1.45, 1.15, 0.75];
+function ExtensionCheckpoints() {
   return (
     <>
       <Block args={[3.3, 0.08, 1.8]} position={[0, 0.04, 0]} color="#222b36" />
       <Block args={[3.0, 0.08, 0.4]} position={[0, 0.5, -0.5]} color="#29313c" />
       {CHECKPOINTS.map((name, index) => {
         const x = -1.3 + index * 0.65;
-        const y = socketHeights[index];
+        const y = SOCKET_HEIGHTS[index];
         return (
           <group key={name} position={[x, y, 0.18]}>
             <Block args={[0.34, 0.38, 0.14]} position={[0, 0, 0]} color="#374151" />
             <Block args={[0.18, 0.16, 0.06]} position={[0, 0, 0.1]} color="#0b1220" />
-            <SceneLabel
-              position={[0, 0.42, 0.08]}
-              title={name}
-              small
-              selected={selected}
-            />
           </group>
         );
       })}
-      <SceneLabel
-        position={[0, 2.3, 0]}
-        title={objectLabel("checkpoints")}
-        detail="inert · not wired"
-        selected={selected}
-      />
     </>
   );
 }
 
-function PiBadge({ selected }: { selected: boolean }) {
+function PiBadge() {
   return (
     <>
       <mesh position={[0, 0.15, 0]}>
@@ -473,13 +391,188 @@ function PiBadge({ selected }: { selected: boolean }) {
         <cylinderGeometry args={[0.36, 0.36, 0.14, 24]} />
         <meshStandardMaterial color="#1b2028" roughness={0.75} />
       </mesh>
-      <SceneLabel
-        position={[0, 2.05, 0]}
-        title={objectLabel("pi-badge")}
-        detail="pinned snapshot"
-        selected={selected}
-      />
     </>
+  );
+}
+
+function buildDeskLabels(
+  state: ReplayState,
+  selectedId: DeskObjectId | null,
+  paperProgress: number,
+  repProgress: number,
+): DeskLabel[] {
+  const labels: DeskLabel[] = [
+    {
+      key: "case-wall",
+      position: offset(CASE_WALL_POS, [0, 3.25, 0.15]),
+      title: objectLabel("case-wall"),
+      selected: selectedId === "case-wall",
+      detail: (
+        <ul className="case-notes">
+          {state.thread.map((message, index) => (
+            <li
+              key={`${message.timestamp}-${index}`}
+              className={`case-note case-note--${message.role}`}
+            >
+              {noteText(message)}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    {
+      key: "printer",
+      position: offset(PRINTER_POS, [0, 2.8, 0]),
+      title: objectLabel("printer"),
+      detail: state.packet ? `Packet #${state.packet.number}` : "idle",
+      selected: selectedId === "printer",
+    },
+  ];
+
+  if (state.packet) {
+    labels.push({
+      key: "packet",
+      position: offset(PRINTER_POS, [
+        0,
+        1.72 + paperProgress * 0.33,
+        0.46 + paperProgress * 0.16,
+      ]),
+      title: `Packet #${state.packet.number}`,
+      small: true,
+      selected: selectedId === "printer",
+      opacity: 0.25 + paperProgress * 0.75,
+    });
+  }
+
+  labels.push(
+    {
+      key: "rep-booth",
+      position: offset(REP_BOOTH_POS, [0, 3.2, 0]),
+      title: objectLabel("rep-booth"),
+      detail: state.rep ? "occupied" : "sealed · empty",
+      selected: selectedId === "rep-booth",
+    },
+    {
+      key: "records",
+      position: offset(RECORDS_POS, [0, 3.0, 0]),
+      title: objectLabel("records"),
+      detail: "read form · idle",
+      selected: selectedId === "records",
+    },
+    {
+      key: "workshop",
+      position: offset(WORKSHOP_POS, [0, 2.65, 0]),
+      title: objectLabel("workshop"),
+      selected: selectedId === "workshop",
+      detail: (
+        <>
+          <span>{`${state.workshop.command} · ${state.workshop.status}`}</span>
+          {state.workshop.status === "done" && state.workshop.output ? (
+            <pre className="scene-output">{state.workshop.output}</pre>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      key: "checkpoints",
+      position: offset(CHECKPOINTS_POS, [0, 2.3, 0]),
+      title: objectLabel("checkpoints"),
+      detail: "inert · not wired",
+      selected: selectedId === "checkpoints",
+    },
+  );
+
+  if (state.rep) {
+    labels.push({
+      key: "rep",
+      position: offset(REP_BOOTH_POS, [0, 2.05 + repProgress * 0.15, 0.1]),
+      title: state.rep.id,
+      small: true,
+      selected: selectedId === "rep-booth",
+      opacity: 0.25 + repProgress * 0.75,
+    });
+  }
+
+  CHECKPOINTS.forEach((name, index) => {
+    labels.push({
+      key: `checkpoint-${name}`,
+      position: offset(CHECKPOINTS_POS, [
+        -1.3 + index * 0.65,
+        SOCKET_HEIGHTS[index] + 0.42,
+        0.26,
+      ]),
+      title: name,
+      small: true,
+      selected: selectedId === "checkpoints",
+    });
+  });
+
+  labels.push({
+    key: "pi-badge",
+    position: offset(PI_BADGE_POS, [0, 2.05, 0]),
+    title: objectLabel("pi-badge"),
+    detail: "pinned snapshot",
+    selected: selectedId === "pi-badge",
+  });
+
+  return labels;
+}
+
+function LabelOverlay({ labels }: { labels: DeskLabel[] }) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const update = () => setSize({ width: layer.clientWidth, height: layer.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(layer);
+    return () => observer.disconnect();
+  }, []);
+
+  const projections: Array<{ x: number; y: number; visible: boolean } | null> = [];
+  if (size.width > 0 && size.height > 0) {
+    const camera = new PerspectiveCamera(
+      CAMERA_FOV,
+      size.width / size.height,
+      CAMERA_NEAR,
+      CAMERA_FAR,
+    );
+    camera.position.set(...CAMERA_POSITION);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const vector = new Vector3();
+    for (const label of labels) {
+      vector.set(...label.position).project(camera);
+      projections.push({
+        x: ((vector.x + 1) / 2) * size.width,
+        y: ((1 - vector.y) / 2) * size.height,
+        visible: vector.z >= -1 && vector.z <= 1,
+      });
+    }
+  }
+
+  return (
+    <div ref={layerRef} className="scene-label-layer">
+      {labels.map((label, index) => {
+        const projection = projections[index];
+        if (!projection || !projection.visible) return null;
+        return (
+          <SceneLabel
+            key={label.key}
+            x={projection.x}
+            y={projection.y}
+            title={label.title}
+            detail={label.detail}
+            selected={label.selected}
+            small={label.small}
+            opacity={label.opacity}
+          />
+        );
+      })}
+    </div>
   );
 }
 
@@ -489,12 +582,23 @@ export function HelpDeskScene({ state, selectedId, onSelect }: {
   onSelect: (id: DeskObjectId) => void;
 }) {
   const reducedMotion = usePrefersReducedMotion();
+  const paperProgress = useOneShotProgress(
+    state.packet?.number ?? null,
+    reducedMotion,
+    520,
+  );
+  const repProgress = useOneShotProgress(
+    state.rep?.id ?? null,
+    reducedMotion,
+    420,
+  );
+  const labels = buildDeskLabels(state, selectedId, paperProgress, repProgress);
 
   return (
     <div className="help-desk">
       <Canvas
         frameloop="demand"
-        camera={{ position: [9.5, 7.5, 13.5], fov: 42, near: 0.1, far: 100 }}
+        camera={{ position: CAMERA_POSITION, fov: CAMERA_FOV, near: CAMERA_NEAR, far: CAMERA_FAR }}
         dpr={[1, 2]}
         gl={{ antialias: true }}
       >
@@ -511,79 +615,72 @@ export function HelpDeskScene({ state, selectedId, onSelect }: {
 
         <Station
           id="case-wall"
-          position={[-5.4, 0, -3.4]}
+          position={CASE_WALL_POS}
           selectedId={selectedId}
           onSelect={onSelect}
           ringRadius={1.9}
         >
-          <CaseWall thread={state.thread} selected={selectedId === "case-wall"} />
+          <CaseWall />
         </Station>
 
         <Station
           id="printer"
-          position={[-4.2, 0, 0.4]}
+          position={PRINTER_POS}
           selectedId={selectedId}
           onSelect={onSelect}
         >
-          <PrinterBench
-            packet={state.packet}
-            selected={selectedId === "printer"}
-            reducedMotion={reducedMotion}
-          />
+          <PrinterBench packet={state.packet} paperProgress={paperProgress} />
         </Station>
 
         <Station
           id="rep-booth"
-          position={[0.4, 0, -3.2]}
+          position={REP_BOOTH_POS}
           selectedId={selectedId}
           onSelect={onSelect}
           ringRadius={1.55}
         >
-          <RepBooth
-            rep={state.rep}
-            selected={selectedId === "rep-booth"}
-            reducedMotion={reducedMotion}
-          />
+          <RepBooth rep={state.rep} repProgress={repProgress} />
         </Station>
 
         <Station
           id="records"
-          position={[5, 0, -3.6]}
+          position={RECORDS_POS}
           selectedId={selectedId}
           onSelect={onSelect}
           ringRadius={1.5}
         >
-          <Records selected={selectedId === "records"} />
+          <Records />
         </Station>
 
         <Station
           id="workshop"
-          position={[4.6, 0, 0.4]}
+          position={WORKSHOP_POS}
           selectedId={selectedId}
           onSelect={onSelect}
         >
-          <Workshop workshop={state.workshop} selected={selectedId === "workshop"} />
+          <Workshop workshop={state.workshop} />
         </Station>
 
         <Station
           id="checkpoints"
-          position={[-1.5, 0, 3.05]}
+          position={CHECKPOINTS_POS}
           selectedId={selectedId}
           onSelect={onSelect}
           ringRadius={2.1}
         >
-          <ExtensionCheckpoints selected={selectedId === "checkpoints"} />
+          <ExtensionCheckpoints />
         </Station>
 
         <Station
           id="pi-badge"
-          position={[2.5, 0, 3.2]}
+          position={PI_BADGE_POS}
           selectedId={selectedId}
           onSelect={onSelect}
         >
-          <PiBadge selected={selectedId === "pi-badge"} />
+          <PiBadge />
         </Station>
       </Canvas>
+      <LabelOverlay labels={labels} />
     </div>
   );
 }
