@@ -36,17 +36,16 @@ test("site rules pick the variant from event data", () => {
   assert.equal(siteFor({ event: "message_end", data: { message: { role: "user" } } }).line, 130);
 });
 
-for (const lab of ["01-the-loop", "case-billion-context"]) {
+for (const lab of ["01-the-loop", "case-ponytail"]) {
   test(`committed lab ${lab} renders with no gaps`, () => {
     const { gaps } = render(load(`labs/${lab}/trace.jsonl`));
     assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
   });
 }
 
-test("committed case-billion-context shows its commands as the extension layer", () => {
-  const { html, gaps } = render(load("labs/case-billion-context/trace.jsonl"));
-  assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
-  assert.match(html, /Commands added: <code>\/acp<\/code>, <code>\/acp-cache<\/code>/);
+test("ponytail's system prompt section shows as an extension layer", () => {
+  const { html } = render(load("labs/case-ponytail/trace.jsonl"));
+  assert.match(html, /Added system prompt section\(s\): <code>ponytail<\/code>/);
 });
 
 test("an unknown event, a broken view and a missing last phase degrade instead of throwing", () => {

@@ -2,7 +2,7 @@
 
 Visual explanations of how the pi coding agent harness works, and of what extensions change.
 
-Open [`labs/index.html`](labs/index.html) in a browser. It has two recorded scenarios: vanilla pi and billion-context only. There is no server or build step.
+Open [`labs/index.html`](labs/index.html) in a browser. It has two recorded scenarios: vanilla pi and ponytail. There is no server or build step.
 
 Each scenario shows the same harness map:
 
@@ -20,7 +20,7 @@ At every step the page explains the concept, shows what the recorded run actuall
 
 - `labs/index.html` — scenario explorer built from the committed traces.
 - `labs/01-the-loop/` — vanilla pi, one bash call, two requests.
-- `labs/case-billion-context/` — same prompt with only billion-context loaded; it registers `/acp` and `/acp-cache`, and its compression happens below pi's hook layer.
+- `labs/case-ponytail/` — same prompt with the ponytail extension loaded; it adds a `ponytail` system prompt section and seven commands.
 - `tracer/` — two pi extensions, `first.ts` and `last.ts`, that log the same hooks on either side of loaded extensions. Differences between the two are the extension layer. `format.mjs` is the compact, lossless trace format (content-addressed blobs plus `same: true` for unchanged last-phase events); `record.mjs` runs a command and renders it.
 - `catalog/events.json` — one catalog of traced hooks and their renderer descriptors. Add a hook here; the tracer and renderer both read it.
 - `render/` — the renderer. `sites/pi-1.10.0.json` cites where pi emits each event. `snapshot/pi-1.10.0/` is the read-only source used for citations.
@@ -35,7 +35,7 @@ To rebuild the generated pages from the committed traces:
 ```sh
 node render/trace-to-html.mjs --explorer labs/scenarios.json labs/index.html
 node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trace.html
-node render/trace-to-html.mjs labs/case-billion-context/trace.jsonl labs/case-billion-context/trace.html
+node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/trace.html
 ```
 
 To record the two lab traces again, run from the shared fixture so the prompt sees `a.txt` and `b.txt`:
@@ -48,11 +48,11 @@ node ../../../tracer/record.mjs ../trace.jsonl \
   "List the files in this directory using bash, then tell me how many there are." \
   --html ../trace.html
 
-# Billion-context only
-node ../../../tracer/record.mjs ../../case-billion-context/trace.jsonl \
+# Ponytail
+node ../../../tracer/record.mjs ../../case-ponytail/trace.jsonl \
   "List the files in this directory using bash, then tell me how many there are." \
-  --ext "$HOME/.pi/agent/npm/node_modules/billion-context/dist/agent/billion-context.js" \
-  --html ../../case-billion-context/trace.html
+  --ext "$HOME/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js" \
+  --html ../../case-ponytail/trace.html
 ```
 
 Requires `pi` on your `PATH` and an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:

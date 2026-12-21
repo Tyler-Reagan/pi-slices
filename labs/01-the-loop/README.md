@@ -55,4 +55,4 @@ PI_TRACE=../trace.jsonl pi -ne -ns -np --no-session --tools bash \
 cd ../../.. && node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trace.html
 ```
 
-`-ne -ns -np` turn off your installed extensions, skills, and prompt templates, so this is vanilla pi plus the tracer. To see an extension's effect, load it between `first.ts` and `last.ts`, as in [`../case-billion-context`](../case-billion-context). The committed trace used `deepseek-flash`, and payload shape depends on the provider. Anthropic's format, for example, puts the system prompt outside `messages`.
+`-ne -ns -np` turn off your installed extensions, skills, and prompt templates, so this is vanilla pi plus the tracer. To see an extension's effect, load it between `first.ts` and `last.ts`, as in [`../case-ponytail`](../case-ponytail). The committed trace used `deepseek-flash`, and payload shape depends on the provider. Anthropic's format, for example, puts the system prompt outside `messages`.

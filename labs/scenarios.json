@@ -6,10 +6,10 @@
     "trace": "01-the-loop/trace.jsonl"
   },
   {
-    "id": "case-billion-context",
-    "name": "Extension · billion-context only",
-    "description": "Same prompt and fixture as lab 1, with only billion-context loaded. It registers /acp and /acp-cache; its compression runs below pi's hook layer.",
-    "extensions": ["billion-context"],
-    "trace": "case-billion-context/trace.jsonl"
+    "id": "case-ponytail",
+    "name": "Extension · ponytail",
+    "description": "Same prompt and fixture as lab 1, with the ponytail extension loaded. See exactly what it adds to the system prompt and tool loadout.",
+    "extensions": ["ponytail"],
+    "trace": "case-ponytail/trace.jsonl"
   }
 ]
