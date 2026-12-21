@@ -2,7 +2,7 @@
 
 **Status:** the three suggested fixes at the bottom are done. The tracer now records 18 events plus a `loadout` record (which tools and commands come from pi and which from an extension). Streaming updates are counted rather than logged, and every line has a timestamp. The page shows `stopReason`, tokens and cost, the system prompt split into sections, the full tool schemas, the request settings, and the message roles `context` saw next to the ones the provider got.
 
-The tracer also runs twice now, first and last in load order. Any difference between the two records is drawn as a separate purple extension layer, so an extension's work is never shown as pi's (see `../case-ponytail`).
+The tracer also runs twice now, first and last in load order. Any difference between the two records is drawn as a separate purple extension layer, so an extension's work is never shown as pi's (see `../case-billion-context` for a trace with an extension loaded).
 
 Still open: everything in section 3 except the extension before/after, plus the 21 events that never fired in this run.
 
@@ -41,7 +41,7 @@ These did not fire because the run never reached them: `project_trust`, `session
 ## 3. Not captured at all
 
 - **The loop's decisions.** `hasMoreToolCalls`, the follow-up check, and `finishTurn` have no events. The page shows them only through the source excerpts at `turn_end` and `agent_end`. The lab's answer key covers this.
-- **What other extensions change.** The tracer sees each chained value at its own place in the load order, and it records no before/after. Lab 1 runs with no other extensions (`-ne`), so this is fine here. For the case study, though, the page can't show what ponytail changed. That needs a before/after snapshot around each change point (for example, loading the tracer both first and last).
+- **What other extensions change below the hook layer.** The page shows hook-level differences between first and last, but not effects that bypass pi's hooks, such as billion-context's transport-layer compression.
 - **The session file.** `--no-session` means no session file is written. Session entries appear only inside `agent_before_settle` and `turn_end` (`model_change`, `thinking_level_change`, 5 `message`s), and the tracer captures neither of those fields. This is needed for the session tree chapter.
 - **Provider format.** Only DeepSeek's chat-completions format has been tested. Anthropic and Responses-style payloads put the system prompt and tool results in different places.
 

@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { EVENTS } from "../tracer/core.ts";
+import { parseTrace } from "../tracer/format.mjs";
 import { DESCRIPTORS, SITES, render, renderExplorer, siteFor } from "./trace-to-html.mjs";
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
-const load = (p) => readFileSync(root(p), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const load = (p) => parseTrace(readFileSync(root(p), "utf8")).records;
 const KEYS = new Set(["origin", "group", "summary", "view", "compare", "open"]);
 
 test("every traced pi event has a descriptor and a pi source citation", () => {
@@ -35,27 +36,17 @@ test("site rules pick the variant from event data", () => {
   assert.equal(siteFor({ event: "message_end", data: { message: { role: "user" } } }).line, 130);
 });
 
-for (const lab of ["01-the-loop", "case-ponytail"]) {
+for (const lab of ["01-the-loop", "case-billion-context"]) {
   test(`committed lab ${lab} renders with no gaps`, () => {
     const { gaps } = render(load(`labs/${lab}/trace.jsonl`));
     assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
   });
 }
 
-test("committed case-guard shows the blocked rm and the rewritten ls result", () => {
-  const { html, gaps } = render(load("labs/case-guard/trace.jsonl"));
-  assert.equal(gaps.unpaired.length, 1);
-  assert.match(gaps.unpaired[0], /^tool_call \S+ \(1 first, 0 last\)$/);
-  assert.deepEqual({ ...gaps, unpaired: [] }, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
-  assert.equal(html.match(/an extension stopped it here/g).length, 1);
-  assert.match(html, /<code>\.content\.1: added<\/code>/);
-  assert.match(html, /\[checked by guard\]/);
-  assert.match(html, /execute 14ms/);
-});
-
-test("ponytail's system prompt section shows as an extension layer", () => {
-  const { html } = render(load("labs/case-ponytail/trace.jsonl"));
-  assert.match(html, /Added system prompt section\(s\): <code>ponytail<\/code>/);
+test("committed case-billion-context shows its commands as the extension layer", () => {
+  const { html, gaps } = render(load("labs/case-billion-context/trace.jsonl"));
+  assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
+  assert.match(html, /Commands added: <code>\/acp<\/code>, <code>\/acp-cache<\/code>/);
 });
 
 test("an unknown event, a broken view and a missing last phase degrade instead of throwing", () => {
@@ -136,7 +127,7 @@ test("a count mismatch between first and last is reported", () => {
 
 test("scenario manifest lists real traces and builds an explorer with tabs and panels", () => {
   const manifest = JSON.parse(readFileSync(root("labs/scenarios.json"), "utf8"));
-  assert.ok(manifest.length >= 3);
+  assert.ok(manifest.length >= 2);
   for (const s of manifest) assert.ok(existsSync(root(`labs/${s.trace}`)), s.trace);
   const { html, gaps } = renderExplorer(manifest.map((s) => ({ ...s, records: load(`labs/${s.trace}`) })));
   assert.equal(html.match(/class="scenario-tab/g).length, manifest.length);

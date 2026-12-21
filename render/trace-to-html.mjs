@@ -2,16 +2,17 @@
 // The page explains the harness concept at every step (prompt -> system prompt -> context ->
 // provider request -> model -> tools -> loop), shows what a recorded run actually did there,
 // cites the pi 1.10.0 source line, and draws what extensions changed as a separate purple layer.
-// What to show per event lives in events.json; where pi emits it lives in sites/pi-<version>.json.
+// What to show per event lives in catalog/events.json; where pi emits it lives in sites/pi-<version>.json.
 // Unknown events still render, as raw rows marked "unmapped".
 // Usage: node render/trace-to-html.mjs <trace.jsonl> <out.html>
 //        node render/trace-to-html.mjs --explorer <scenarios.json> <out.html>
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseTrace } from "../tracer/format.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-export const DESCRIPTORS = JSON.parse(readFileSync(here("./events.json"), "utf8"));
+export const DESCRIPTORS = JSON.parse(readFileSync(here("../catalog/events.json"), "utf8"));
 export const SITES = JSON.parse(readFileSync(here("./sites/pi-1.10.0.json"), "utf8"));
 const SNAP = here(`../${SITES.snapshot}/`);
 
@@ -126,9 +127,12 @@ function scenarioBody(records, meta = {}) {
   if (last.length) for (const k of new Set([...Object.keys(firstN), ...Object.keys(lastN)])) {
     if (DESCRIPTORS[k]?.origin !== "tracer" && firstN[k] !== lastN[k]) gaps.unpaired.push(`${k} (${firstN[k] ?? 0} first, ${lastN[k] ?? 0} last)`);
   }
-  const pairs = new Map(), open = {};
+  const pairs = new Map(), open = {}, byPair = new Map();
   for (const e of records) {
-    if (e.phase === "first") (open[keyOf(e)] ??= []).push(e);
+    if (e.pair !== undefined) {
+      if (e.phase === "first") byPair.set(e.pair, e);
+      else if (byPair.has(e.pair)) pairs.set(byPair.get(e.pair), e);
+    } else if (e.phase === "first") (open[keyOf(e)] ??= []).push(e);
     else if (e.phase === "last") { const f = open[keyOf(e)]?.pop(); if (f) pairs.set(f, e); }
   }
   const pairOf = (e) => pairs.get(e);
@@ -203,7 +207,7 @@ function scenarioBody(records, meta = {}) {
     if (!desc) {
       gaps.unmapped[e.event] = (gaps.unmapped[e.event] ?? 0) + 1;
       return `<details class="ev g-unmapped"><summary><span class="seq">+${e.t - t0}ms</span><code>${esc(e.event)}</code> <span class="badge">unmapped</span></summary>
-  <p class="why">Not described in <code>render/events.json</code> yet, so pi's source isn't cited. Raw data below.</p>
+  <p class="why">Not described in <code>catalog/events.json</code> yet, so pi's source isn't cited. Raw data below.</p>
   ${raw(e.data)}</details>`;
     }
     try {
@@ -570,7 +574,7 @@ ${box(300, y2, "Pi settles", ["agent_settled", "session_shutdown"], "settle")}
 
   const gapItems = [
     gaps.noLast && "No <code>last</code> phase: the extension layer can't be computed. Record with <code>-e tracer/first.ts ... -e tracer/last.ts</code>.",
-    Object.keys(gaps.unmapped).length && `Events not in <code>render/events.json</code>: ${Object.entries(gaps.unmapped).map(([k, n]) => `<code>${esc(k)}</code> ×${n}`).join(", ")}.`,
+    Object.keys(gaps.unmapped).length && `Events not in <code>catalog/events.json</code>: ${Object.entries(gaps.unmapped).map(([k, n]) => `<code>${esc(k)}</code> ×${n}`).join(", ")}.`,
     Object.keys(gaps.noSite).length && `Events with no pi ${esc(SITES.pi)} source citation: ${Object.entries(gaps.noSite).map(([k, n]) => `<code>${esc(k)}</code> ×${n}`).join(", ")}.`,
     gaps.unpaired.length && `First and last counts differ (an extension stopped or added events): ${gaps.unpaired.map(esc).join(", ")}.`,
     gaps.viewErrors && `${gaps.viewErrors} row(s) fell back to raw data because a view failed.`,
@@ -751,7 +755,7 @@ if(location.hash){const h=location.hash.slice(1);const id=tabs.map(b=>b.dataset.
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
-const load = (p) => readFileSync(p, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const load = (p) => parseTrace(readFileSync(p, "utf8")).records;
 if (isMain()) {
   const args = process.argv.slice(2);
   const gapCount = (g) => (Object.values(g.unmapped).reduce((a, b) => a + b, 0)) + Object.keys(g.noSite).length + g.unpaired.length + g.viewErrors + (g.noLast ? 1 : 0);
