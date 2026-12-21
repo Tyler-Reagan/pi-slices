@@ -16,7 +16,7 @@ export function ReplayControls({
       <button
         type="button"
         onClick={onRun}
-        disabled={running}
+        aria-disabled={running}
         title={complete ? "Replay complete" : undefined}
       >
         Run replay

@@ -34,7 +34,8 @@ describe("ReplayControls", () => {
     const runningButtons = buttons(runningHtml);
     expect(runningButtons).toHaveLength(2);
     expect(runningButtons[0][2]).toBe("Run replay");
-    expect(runningButtons[0][1]).toContain("disabled");
+    expect(runningButtons[0][1]).toContain('aria-disabled="true"');
+    expect(runningButtons[0][1]).not.toMatch(/\sdisabled(?:=|\s|$)/);
     expect(runningButtons[1][2]).toBe("Reset");
     expect(runningButtons[1][1]).not.toContain("disabled");
 
@@ -48,7 +49,7 @@ describe("ReplayControls", () => {
     );
     const idleButtons = buttons(idleHtml);
     expect(idleButtons[0][2]).toBe("Run replay");
-    expect(idleButtons[0][1]).not.toContain("disabled");
+    expect(idleButtons[0][1]).toContain('aria-disabled="false"');
     expect(idleButtons[1][2]).toBe("Reset");
   });
 });
