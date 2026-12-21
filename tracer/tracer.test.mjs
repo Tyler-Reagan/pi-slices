@@ -84,10 +84,23 @@ test("record CLI builds a sandwich command with absolute trace and extension pat
   const command = buildCommand({ outPath: "out/trace.jsonl", prompt: "hello", extensions: ["ext.ts"], dir: "/repo/tracer" });
   assert.equal(command.cmd, "pi");
   assert.deepEqual(command.args, [
-    "-ne", "-ns", "-np", "--no-session", "--tools", "bash",
+    "-ne", "-ns", "-np", "-nc", "--no-session", "--tools", "bash",
     "-e", "/repo/tracer/first.ts", "-e", root("ext.ts"), "-e", "/repo/tracer/last.ts", "-p", "hello",
   ]);
   assert.equal(command.env.PI_TRACE, root("out/trace.jsonl"));
+});
+
+test("discovery buildCommand drops isolation flags and adds -a", () => {
+  const command = buildCommand({ outPath: "trace.jsonl", prompt: "/brief", extensions: ["ext.ts"], dir: "/repo/tracer", discovery: true });
+  assert.equal(command.cmd, "pi");
+  assert.deepEqual(command.args.slice(0, 3), ["-ne", "-a", "--no-session"]);
+  assert.ok(!command.args.includes("-ns"));
+  assert.ok(!command.args.includes("-np"));
+  assert.ok(!command.args.includes("-nc"));
+  assert.deepEqual(command.args.slice(-2), ["-p", "/brief"]);
+  assert.ok(command.args.indexOf("/repo/tracer/first.ts") < command.args.indexOf(root("ext.ts")));
+  assert.ok(command.args.indexOf(root("ext.ts")) < command.args.indexOf("/repo/tracer/last.ts"));
+  assert.equal(command.env.PI_TRACE, root("trace.jsonl"));
 });
 
 test("record CLI passes extra pi args through unchanged", () => {
@@ -175,6 +188,26 @@ test("resolveScenario applies defaults and rejects bad metadata", () => {
     assert.throws(() => resolveScenario(manifest, "nope", dir), /unknown scenario: nope/);
     assert.throws(() => resolveScenario(manifest, "norecord", dir), /scenario norecord is missing record block/);
     assert.throws(() => resolveScenario(manifest, "noprompt", dir), /scenario noprompt is missing record\.prompt/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveScenario validates record.discovery", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-slices-"));
+  try {
+    const manifest = [
+      { id: "off", trace: "t.jsonl", record: { prompt: "hi" } },
+      { id: "on", trace: "t.jsonl", record: { prompt: "hi", discovery: true } },
+      { id: "bad1", trace: "t.jsonl", record: { prompt: "hi", discovery: "yes" } },
+      { id: "bad2", trace: "t.jsonl", record: { prompt: "hi", discovery: 1 } },
+      { id: "bad3", trace: "t.jsonl", record: { prompt: "hi", discovery: null } },
+    ];
+    assert.equal(resolveScenario(manifest, "off", dir).discovery, false);
+    assert.equal(resolveScenario(manifest, "on", dir).discovery, true);
+    assert.throws(() => resolveScenario(manifest, "bad1", dir), /record\.discovery/);
+    assert.throws(() => resolveScenario(manifest, "bad2", dir), /record\.discovery/);
+    assert.throws(() => resolveScenario(manifest, "bad3", dir), /record\.discovery/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -87,11 +87,15 @@ export function resolveScenario(manifest, id, manifestDir) {
   const exts = rec.extensions ?? [];
   if (!Array.isArray(exts) || exts.some((e) => typeof e !== "string" || !e)) throw new Error(`scenario ${id} has invalid record.extensions`);
   const trace = resolve(base, raw.trace);
+  if (rec.discovery !== undefined && typeof rec.discovery !== "boolean") {
+    throw new Error(`scenario ${id} has non-boolean record.discovery`);
+  }
   return {
     id,
     prompt: rec.prompt,
     cwd: resolve(base, rec.cwd ?? "."),
     tools: rec.tools ?? "bash",
+    discovery: rec.discovery === true,
     extensions: exts.map((e) => resolve(base, expandHome(e))),
     trace,
     html: trace.endsWith(".jsonl") ? `${trace.slice(0, -6)}.html` : `${trace}.html`,
@@ -99,8 +103,8 @@ export function resolveScenario(manifest, id, manifestDir) {
   };
 }
 
-export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", pi = "pi", dir = tracerDir }) {
-  const args = ["-ne", "-ns", "-np", "--no-session"];
+export function buildCommand({ outPath, prompt, extensions = [], extra = [], tools = "bash", pi = "pi", dir = tracerDir, discovery = false }) {
+  const args = discovery ? ["-ne", "-a", "--no-session"] : ["-ne", "-ns", "-np", "-nc", "--no-session"];
   if (tools) args.push("--tools", tools);
   args.push("-e", join(dir, "first.ts"));
   for (const ext of extensions) args.push("-e", resolve(ext));
@@ -252,7 +256,7 @@ function main() {
     try {
       for (const sc of scenarios) {
         const tools = opts.tools !== undefined ? opts.tools : sc.tools;
-        recordRun({ ...opts, tools }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd);
+        recordRun({ ...opts, tools, discovery: sc.discovery }, sc.trace, sc.prompt, [...sc.extensions, ...opts.extensions], sc.cwd);
         renderPage(sc.trace, sc.html);
       }
       const explorer = join(dirname(manifestPath), "index.html");

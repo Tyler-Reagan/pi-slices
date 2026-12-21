@@ -2,7 +2,7 @@
 
 Visual explanations of how the pi coding agent harness works, and of what extensions change.
 
-Open [`labs/index.html`](labs/index.html) in a browser. It has two recorded scenarios: vanilla pi and ponytail. There is no server or build step.
+Open [`labs/index.html`](labs/index.html) in a browser. It has three recorded scenarios: vanilla pi, ponytail, and discovery. There is no server or build step.
 
 Each scenario shows the same harness map:
 
@@ -21,6 +21,7 @@ At every step the page explains the concept, shows what the recorded run actuall
 - `labs/index.html` — scenario explorer built from the committed traces.
 - `labs/01-the-loop/` — vanilla pi, one bash call, two requests.
 - `labs/case-ponytail/` — same prompt with the ponytail extension loaded; it adds a `ponytail` system prompt section and seven commands.
+- `labs/02-discovery/` — the `/brief` prompt template expands, and pi discovers `AGENTS.md`, a project skill, and a prompt template before the run starts.
 - `tracer/` — two pi extensions, `first.ts` and `last.ts`, that log the same hooks on either side of loaded extensions. Differences between the two are the extension layer. `format.mjs` is the compact, lossless trace format (content-addressed blobs plus `same: true` for unchanged last-phase events); `record.mjs` runs a command and renders it.
 - `catalog/events.json` — one catalog of traced hooks and their renderer descriptors. Add a hook here; the tracer and renderer both read it.
 - `render/` — the renderer. `sites/pi-1.10.0.json` cites where pi emits each event. `snapshot/pi-1.10.0/` is the read-only source used for citations.
@@ -36,6 +37,7 @@ To rebuild the generated pages from the committed traces:
 node render/trace-to-html.mjs --explorer labs/scenarios.json labs/index.html
 node render/trace-to-html.mjs labs/01-the-loop/trace.jsonl labs/01-the-loop/trace.html
 node render/trace-to-html.mjs labs/case-ponytail/trace.jsonl labs/case-ponytail/trace.html
+node render/trace-to-html.mjs labs/02-discovery/trace.jsonl labs/02-discovery/trace.html
 ```
 
 To record the lab traces again from the repository root:
@@ -48,15 +50,19 @@ node tracer/record.mjs --scenario all
 node tracer/record.mjs --scenario 01-the-loop
 ```
 
-Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, and extension paths under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
+Each entry in `labs/scenarios.json` holds its prompt, fixture directory, tools, extension paths, and optional `record.discovery` flag under `record`. Recording runs pi from the fixture directory, renders the trace's `.html` page, and rebuilds `labs/index.html`.
 
-Requires `pi` on your `PATH` and an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
+Requires `pi` on your `PATH` and an authenticated model. `record.mjs` sets `PI_TRACE` and runs pi with `-ne -ns -np -nc --no-session --tools bash` around `first.ts`, any `--ext` extensions, and `last.ts`. Use `-- <pi args>` for anything else:
 
 ```sh
 node tracer/record.mjs out.jsonl "your prompt" --ext path/to/extension.js --html out.html
 ```
 
-Load extensions between `first.ts` and `last.ts`. `-ne -ns -np` disables your installed extensions, skills, and prompt templates so the baseline is vanilla pi. The tracer only sees what passes through hooks; observing listeners, extension state, and transport-layer interception don't appear in the layer. Traces use format v1; traces without a v1 header are rejected.
+Load extensions between `first.ts` and `last.ts`. `-ne -ns -np -nc` disables your installed extensions, skills, prompt templates, and context files so the baseline is vanilla pi. The tracer only sees what passes through hooks; observing listeners, extension state, and transport-layer interception don't appear in the layer. Traces use format v1; traces without a v1 header are rejected.
+
+### Discovery scenarios
+
+A scenario entry can set `record.discovery: true` to let pi discover project resources before the prompt runs. Instead of the default `-ns -np -nc` isolation, `record.mjs` runs pi with `-ne -a --no-session`: skills, prompt templates, and context files load, and `-a` trusts the fixture's `.pi` and `.agents` files so they load without a prompt. The `resources_discover` event is captured and rendered in the session card. Lab 02 (`labs/02-discovery/`) is the example; its fixture is `AGENTS.md`, `.agents/skills/demo/SKILL.md`, and `.pi/prompts/brief.md`, and its prompt is `/brief`. Discovery also loads the recording machine's global skills and templates, so answer-key assertions check that the fixture resources are present rather than that the loadout is exactly those.
 
 ### Create a new lab
 

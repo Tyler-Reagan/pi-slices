@@ -3,6 +3,7 @@
   "snapshot": "snapshot/pi-1.10.0",
   "sites": {
     "session_start": [{ "file": "agent-session.ts", "line": 3522, "why": "The session starts and extensions are told" }],
+    "resources_discover": [{ "file": "runner.ts", "line": 1505, "why": "Pi asks extensions for extra skills, prompt templates, and themes at startup" }],
     "input": [{ "file": "agent-session.ts", "line": 2182, "why": "Extensions can intercept or rewrite the user's text before anything else" }],
     "before_agent_start": [{ "file": "agent-session.ts", "line": 2066, "why": "Pi builds the system prompt; extensions can add sections or replace it" }],
     "agent_start": [{ "file": "agent-loop.ts", "line": 126, "why": "The low-level loop starts (agent-loop.ts:155 when a run is continued)" }],

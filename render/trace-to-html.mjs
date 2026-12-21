@@ -51,7 +51,7 @@ const num = (n) => Number(n ?? 0).toLocaleString("en-US");
 // The concepts the map teaches. Order is the order a single prompt passes through them.
 const STAGE_META = {
   session: { n: 1, title: "Session starts", hooks: ["session_start"],
-    concept: "Pi starts the session and loads its loadout: built-in tools, commands, skills, and any extensions. Extensions can observe startup and register new tools or commands." },
+    concept: "Pi starts the session and loads its loadout: built-in tools, commands, skills, and any extensions. It discovers AGENTS.md context files, skills, and prompt templates, then asks extensions for more through resources_discover." },
   input: { n: 2, title: "Your prompt arrives", hooks: ["input"],
     concept: "This is the first hook. An extension can rewrite your text or handle it itself. What pi runs on is the text after this hook." },
   system: { n: 3, title: "System prompt is built", hooks: ["before_agent_start"],
@@ -78,6 +78,7 @@ const STAGE_ORDER = ["context", "request", "model", "tools", "loop"];
 
 const eventStage = (e) => {
   if (e.event === "session_start") return "session";
+  if (e.event === "resources_discover") return "session";
   if (e.event === "input") return "input";
   if (e.event === "before_agent_start") return "system";
   if (e.event === "message_end") {
@@ -583,12 +584,12 @@ function scenarioBody(records, meta = {}) {
       const ext = extStages.has(stage);
       const cx = x + boxW / 2;
       const hookText = lines.map((l, i) => `<text class="map-hook" x="${cx}" y="${y + boxH + 16 + i * 12}" text-anchor="middle">${esc(l)}</text>`).join("");
-      return `<a href="#stage-${stage}">
-  <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="9" class="map-box${ext ? " map-ext" : ""}"/>
+      const inner = `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="9" class="map-box${ext ? " map-ext" : ""}"/>
   <text class="map-title" x="${cx}" y="${y + 32}" text-anchor="middle">${esc(title)}</text>
   ${ext ? `<circle cx="${x + boxW - 8}" cy="${y + 8}" r="6" class="map-dot"><title>An extension changed this step in this run</title></circle>` : ""}
-  ${hookText}
-</a>`;
+  ${hookText}`;
+      // A box whose stage has no card in this run (e.g. no tool calls) must not leave a dead anchor.
+      return anchored.has(stage) ? `<a href="#stage-${stage}">${inner}</a>` : inner;
     };
     const arrow = (x1, y1a, x2, y2a) => `<line x1="${x1}" y1="${y1a}" x2="${x2}" y2="${y2a}" class="map-arrow" marker-end="url(#arr)"/>`;
     return `<svg class="harness-map" viewBox="0 0 920 290" role="img" aria-label="Pi harness flow">

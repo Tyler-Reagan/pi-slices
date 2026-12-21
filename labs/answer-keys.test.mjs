@@ -130,7 +130,7 @@ test("01-the-loop matches the answer key", () => {
   const lab = "01-the-loop";
   const at = (fact) => `${lab}: ${fact}`;
   const { meta, records } = loadLab(lab);
-  const { requests, contextsWithSystem } = assertLoopShape(at, records);
+  const { requests, contextsWithSystem, bas } = assertLoopShape(at, records);
 
   assert.deepEqual(
     toolNames(requests[0].data.payload),
@@ -176,6 +176,16 @@ test("01-the-loop matches the answer key", () => {
 
   assertBashOnlyLoadout(at, meta);
   assert.deepEqual(meta.loadout.commands, [], at("expected no extension commands in loadout"));
+  assert.deepEqual(
+    bas[0].data.systemPromptOptions.contextFiles,
+    [],
+    at("expected no context files in the default isolated lab"),
+  );
+  assert.deepEqual(
+    bas[0].data.systemPromptOptions.skills,
+    [],
+    at("expected no skills in the default isolated lab"),
+  );
 });
 
 test("case-ponytail matches the extension answer key", () => {
@@ -276,4 +286,50 @@ test("case-ponytail matches the extension answer key", () => {
       at(`expected request ${i + 1} system message to equal last before_agent_start.systemPrompt`),
     );
   }
+});
+
+test("02-discovery matches the answer key", () => {
+  const lab = "02-discovery";
+  const at = (fact) => `${lab}: ${fact}`;
+  const { meta, records } = loadLab(lab);
+
+  const commands = meta.loadout.commands;
+  assert.ok(
+    commands.some((c) => c.name === "brief" && c.source === "prompt"),
+    at("expected a brief prompt-template command in the loadout"),
+  );
+  assert.ok(
+    commands.some((c) => c.name === "skill:demo" && c.source === "skill"),
+    at("expected a skill:demo command in the loadout"),
+  );
+
+  const discovers = records.filter((r) => r.event === "resources_discover" && r.phase === "first");
+  assert.ok(discovers.length >= 1, at("expected at least one resources_discover event"));
+  assert.ok(
+    discovers.every((r) => r.data.reason === "startup"),
+    at("expected resources_discover reason startup"),
+  );
+  assert.ok(
+    discovers.every((r) => r.data.cwd.endsWith(`labs/${lab}/fixture`)),
+    at("expected resources_discover cwd to be the fixture directory"),
+  );
+
+  const input = effective(records, "input")[0];
+  assert.equal(input.data.text, "/brief", at("expected raw input to be /brief"));
+
+  const bas = effective(records, "before_agent_start")[0];
+  assert.notEqual(bas.data.prompt, "/brief", at("expected before_agent_start.prompt to be the expanded template"));
+  assert.match(bas.data.prompt, /Answer in one short sentence/, at("expected the expanded template instruction"));
+
+  const spo = bas.data.systemPromptOptions;
+  assert.ok(
+    spo.contextFiles.some((f) => f.path.endsWith(`${lab}/fixture/AGENTS.md`)),
+    at("expected contextFiles to include the fixture AGENTS.md"),
+  );
+  assert.ok(
+    spo.skills.some((s) => s.name === "demo"),
+    at("expected skills to include the demo skill"),
+  );
+  assert.ok(bas.data.systemPrompt.includes("kestrel"), at("expected system prompt to contain kestrel"));
+  assert.ok(bas.data.systemPrompt.includes("demo"), at("expected system prompt to contain demo"));
 });

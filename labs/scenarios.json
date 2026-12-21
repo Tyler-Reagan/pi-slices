@@ -23,5 +23,18 @@
       "prompt": "List the files in this directory using bash, then tell me how many there are.",
       "extensions": ["~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/pi-extension/index.js"]
     }
+  },
+  {
+    "id": "02-discovery",
+    "name": "Discovery: AGENTS.md, skills, prompt templates",
+    "description": "The /brief prompt template expands, and pi discovers AGENTS.md, a project skill, and a prompt template before the run starts.",
+    "trace": "02-discovery/trace.jsonl",
+    "record": {
+      "cwd": "02-discovery/fixture",
+      "prompt": "/brief",
+      "tools": "bash",
+      "discovery": true,
+      "extensions": []
+    }
   }
 ]

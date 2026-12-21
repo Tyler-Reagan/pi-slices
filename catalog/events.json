@@ -1,6 +1,7 @@
 {
   "loadout": { "origin": "tracer" },
   "session_start": { "group": "session", "summary": ["reason"] },
+  "resources_discover": { "group": "session", "summary": ["reason"] },
   "input": { "group": "session", "summary": ["text"], "compare": ["text"] },
   "before_agent_start": { "group": "session", "view": "system_prompt", "compare": ["systemPrompt", "systemPromptOptions.sections"] },
   "agent_start": { "group": "loop" },

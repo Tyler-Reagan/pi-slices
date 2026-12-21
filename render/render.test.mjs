@@ -36,6 +36,22 @@ test("site rules pick the variant from event data", () => {
   assert.equal(siteFor({ event: "message_end", data: { message: { role: "user" } } }).line, 130);
 });
 
+test("resources_discover renders in the session card with raw detail and no gaps", () => {
+  const records = [
+    { phase: "first", seq: 0, t: 0, event: "session_start", data: { reason: "startup" } },
+    { phase: "last", seq: 0, t: 0, event: "session_start", data: { reason: "startup" } },
+    { phase: "first", seq: 1, t: 1, event: "resources_discover", data: { type: "resources_discover", cwd: "/repo/fixture", reason: "startup" } },
+    { phase: "last", seq: 1, t: 1, event: "resources_discover", data: { type: "resources_discover", cwd: "/repo/fixture", reason: "startup" } },
+  ];
+  const { html, gaps } = render(records);
+  assert.deepEqual(gaps, { unmapped: {}, noSite: {}, unpaired: [], viewErrors: 0, noLast: false });
+  assert.match(html, /<code>resources_discover<\/code>/);
+  assert.match(html, /reason=startup/);
+  assert.match(html, /runner\.ts:1505/);
+  assert.match(html, /\/repo\/fixture/); // raw event detail (cwd only appears in the raw JSON)
+  assert.doesNotMatch(html, /g-unmapped/);
+});
+
 for (const lab of ["01-the-loop", "case-ponytail"]) {
   test(`committed lab ${lab} renders with no gaps`, () => {
     const { gaps } = render(load(`labs/${lab}/trace.jsonl`));
