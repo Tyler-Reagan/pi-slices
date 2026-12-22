@@ -1,0 +1,2720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How a coding agent works — pi 1.10.0 interactive trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Grounds */
+    --bg-page: #0c0b0d;
+    --bg-card: #191719;
+    --bg-panel: #211f22;
+    --bg-scenario-selected: #2c292d;
+    --border-scenario-selected: #939393;
+    --bg-scenario-idle: #2a272b;
+    --border-scenario-idle: #383338;
+    --bg-replay: #2a272b;
+    --border-replay: #3b353b;
+    --bg-replay-hover: #332f33;
+    --bg-msg: #211e22;
+    --bg-meta: #211e21;
+    --bg-tool: #211e20;
+    --rule-index: #211e21;
+    --border-card: #211e21;
+
+    /* Ink */
+    --ink-heading: #ecebea;
+    --ink-card-title: #e6e4e4;
+    --ink-sidebar-link: #e2e0e0;
+    --ink-strong: #eeeeee;
+    --ink-body: #969196;
+    --ink-timeline: #8e898e;
+    --ink-concept: #979197;
+    --ink-trace: #928c92;
+    --ink-muted: #89838b;
+    --ink-secondary: #858085;
+    --ink-time: #888888;
+    --ink-icon: #777777;
+    --ink-linenum: #4b454d;
+
+    /* Rust accents */
+    --rust-brand: #b14d35;
+    --rust-active: #b55339;
+    --rust-run: #b14b35;
+    --rust-badge: #a14a35;
+    --bg-rust-badge: #241919;
+    --rust-figure: #b6533c;
+    --rust-provider: #b6533d;
+    --rust-ext: #b2533d;
+    --rust-ext-chip: #b2533c;
+    --bg-ext-chip: #251b1b;
+    --rust-bar: #b5533c;
+    --rust-bar-hover: #a94b36;
+    --rust-rule: #8f402d;
+
+    /* Stage colours */
+    --stage-session: #858085;
+    --stage-prompt: #718c75;
+    --stage-system: #6888a0;
+    --stage-run: #b14b35;
+    --stage-plum: #a06b94;
+    --bg-ext-layer: #221a24;
+    --border-ext-layer: #a06b94;
+
+    /* Trace details */
+    --trace-code: #c5b5ad;
+    --trace-msg: #d6d0d6;
+    --trace-tool: #c9b8ae;
+    --trace-source: #c6b5aa;
+    --trace-json-str: #c7b6ac;
+    --trace-send: #7fa877;
+    --trace-provider-mark: #c9a227;
+    --trace-agreed: #7d9f82;
+    --bg-agreed: #1b2620;
+    --model-select: #c9c2c8;
+    --border-model-select: #3a333a;
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--bg-page);
+    color: var(--ink-body);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--bg-page);
+    color: var(--ink-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font-family: inherit;
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 1px solid var(--border-scenario-selected);
+    outline-offset: 2px;
+  }
+
+  /* Mobile top bar (hidden on desktop) */
+  .mobile-bar {
+    display: none;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-card);
+    padding: 14px 20px;
+  }
+
+  .mobile-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .mobile-disclosure-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 5px;
+    background: var(--bg-scenario-idle);
+    border: 1px solid var(--border-scenario-idle);
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-heading);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .mobile-disclosure-btn:hover {
+    border-color: var(--border-scenario-selected);
+  }
+
+  .mobile-scenarios-drawer {
+    display: none;
+    margin-top: 14px;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .mobile-scenarios-drawer.open {
+    display: grid;
+  }
+
+  /* Main layout */
+  .page-shell {
+    display: flex;
+    max-width: 1440px;
+    margin: 0 auto;
+    align-items: flex-start;
+  }
+
+  /* Sidebar: 286px, scrolls with page */
+  .sidebar {
+    width: 286px;
+    flex-shrink: 0;
+    padding: 28px 22px 64px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .brand-name {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 700;
+    color: var(--ink-heading);
+  }
+
+  .sidebar-label {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-body);
+    margin-top: 32px;
+    margin-bottom: 18px;
+  }
+
+  .scenario-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .scenario-btn {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 14px 17px;
+    border-radius: 6px;
+    background: var(--bg-scenario-idle);
+    border: 1px solid var(--border-scenario-idle);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .scenario-btn:hover {
+    background: var(--bg-scenario-selected);
+    border-color: var(--border-scenario-selected);
+  }
+
+  .scenario-btn.active {
+    background: var(--bg-scenario-selected);
+    border-color: var(--border-scenario-selected);
+  }
+
+  .scenario-emblem {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .scenario-btn:not(.active) .scenario-emblem {
+    display: none;
+  }
+
+  .scenario-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .scenario-title {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+    color: var(--ink-body);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scenario-btn.active .scenario-title {
+    color: var(--ink-heading);
+  }
+
+  .scenario-sub {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .scenario-btn.active .scenario-sub {
+    color: var(--ink-secondary);
+  }
+
+  /* Contents index */
+  .contents-block {
+    margin-top: 48px;
+  }
+
+  .contents-heading {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-body);
+    margin-bottom: 12px;
+  }
+
+  .contents-list {
+    list-style: none;
+  }
+
+  .contents-item {
+    border-top: 1px solid var(--rule-index);
+  }
+
+  .contents-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    min-height: 26px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink-sidebar-link);
+    transition: color 150ms ease;
+  }
+
+  .contents-link:hover,
+  .contents-link.active {
+    color: var(--rust-active);
+  }
+
+  .contents-icon {
+    color: var(--ink-icon);
+    flex-shrink: 0;
+    display: inline-flex;
+  }
+
+  .contents-link.active .contents-icon {
+    color: var(--rust-active);
+  }
+
+  /* Jump to section */
+  .jump-block {
+    margin-top: 36px;
+  }
+
+  .jump-heading {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+
+  .jump-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .jump-link {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-body);
+    transition: color 150ms ease;
+  }
+
+  .jump-link:hover {
+    color: var(--rust-active);
+  }
+
+  /* Reading column */
+  .reading-col {
+    flex: 1;
+    min-width: 0;
+    padding: 64px 40px 120px 0;
+  }
+
+  /* Hero */
+  .hero-title {
+    font-size: 44px;
+    line-height: 51px;
+    font-weight: 700;
+    letter-spacing: -1.3px;
+    color: var(--ink-heading);
+  }
+
+  .hero-lead {
+    margin-top: 28px;
+    max-width: 780px;
+    font-size: 20px;
+    line-height: 29px;
+    font-weight: 400;
+    color: var(--ink-body);
+  }
+
+  .hero-lead strong {
+    font-weight: 400;
+    color: var(--ink-heading);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  /* Prompt card */
+  .prompt-card {
+    margin-top: 28px;
+  }
+
+  .card-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .badge-prompt {
+    color: var(--ink-muted);
+    background: var(--bg-meta);
+  }
+
+  .badge-session {
+    color: var(--stage-session);
+    background: var(--bg-meta);
+  }
+
+  .badge-user {
+    color: var(--stage-prompt);
+    background: #1b221c;
+  }
+
+  .badge-system {
+    color: var(--stage-system);
+    background: #1a2026;
+  }
+
+  .badge-run {
+    color: var(--rust-badge);
+    background: var(--bg-rust-badge);
+  }
+
+  .badge-plum {
+    color: var(--stage-plum);
+    background: var(--bg-ext-layer);
+  }
+
+  .badge-ext {
+    color: var(--rust-ext-chip);
+    background: var(--bg-ext-chip);
+  }
+
+  .mono-note {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+
+  .prompt-sentence {
+    margin-top: 16px;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--ink-card-title);
+  }
+
+  .prompt-sub {
+    margin-top: 18px;
+    max-width: 650px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-concept);
+  }
+
+  /* Scenario banner + Predict & Check bar */
+  .interactive-bar {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--rule-index);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .predict-box {
+    flex: 1;
+    min-width: 280px;
+  }
+
+  .predict-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--stage-plum);
+    margin-bottom: 8px;
+  }
+
+  .predict-q {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-heading);
+    margin-bottom: 10px;
+  }
+
+  .predict-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .predict-btn {
+    padding: 6px 11px;
+    border-radius: 5px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-scenario-idle);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--ink-body);
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  }
+
+  .predict-btn:hover {
+    border-color: var(--border-scenario-selected);
+    color: var(--ink-heading);
+  }
+
+  .predict-btn.correct {
+    border-color: var(--trace-agreed);
+    background: var(--bg-agreed);
+    color: var(--trace-agreed);
+  }
+
+  .predict-btn.wrong {
+    border-color: var(--rust-badge);
+    background: var(--bg-rust-badge);
+    color: var(--rust-figure);
+  }
+
+  .predict-feedback {
+    margin-top: 10px;
+    font-size: 12.5px;
+    line-height: 19px;
+    color: var(--ink-trace);
+    display: none;
+  }
+
+  .predict-feedback.visible {
+    display: block;
+  }
+
+  .scenario-pill-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 5px;
+    background: var(--bg-meta);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+
+  .meta-chip strong {
+    font-weight: 400;
+    color: var(--trace-code);
+  }
+
+  /* Timeline */
+  .timeline-wrap {
+    position: relative;
+    margin-top: 56px;
+    transition: opacity 200ms ease;
+  }
+
+  .timeline-wrap.crossfade {
+    opacity: 0.25;
+  }
+
+  /* Central 1px spine */
+  .timeline-spine {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--rule-index);
+    transform: translateX(-0.5px);
+    pointer-events: none;
+  }
+
+  .timeline-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    min-height: 290px;
+    margin-bottom: 56px;
+    align-items: start;
+  }
+
+  .timeline-row:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Timeline dot: 14px circle with 5px centre */
+  .timeline-dot {
+    position: absolute;
+    left: 50%;
+    top: 34px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-page);
+    border: 2px solid var(--dot-color, var(--stage-session));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+
+  .timeline-dot::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--dot-color, var(--stage-session));
+  }
+
+  .half-left {
+    padding-right: 18px;
+  }
+
+  .half-right {
+    padding-left: 18px;
+  }
+
+  /* Concept half */
+  .concept-block {
+    padding-top: 24px;
+  }
+
+  .concept-title {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--ink-heading);
+  }
+
+  .concept-copy {
+    margin-top: 18px;
+    max-width: 470px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-concept);
+  }
+
+  .concept-total {
+    margin-top: 20px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-secondary);
+  }
+
+  .source-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 16px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--trace-source);
+  }
+
+  .source-inline svg {
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+
+  /* Trace card inside timeline */
+  .trace-title {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--ink-card-title);
+    margin-top: 10px;
+  }
+
+  .trace-title.rust {
+    color: var(--rust-run);
+  }
+
+  .trace-desc {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--ink-trace);
+  }
+
+  .trace-panel {
+    margin-top: 18px;
+    background: var(--bg-panel);
+    border-radius: 6px;
+    padding: 16px 18px;
+    border-left: 1px solid var(--panel-accent, var(--stage-session));
+  }
+
+  .trace-mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 19px;
+    color: var(--trace-code);
+  }
+
+  .trace-subline {
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 19px;
+    color: var(--ink-trace);
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .msg-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .msg-row {
+    background: var(--bg-msg);
+    border-radius: 5px;
+    padding: 14px 16px;
+  }
+
+  .msg-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .msg-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--ink-time);
+  }
+
+  .msg-body {
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--trace-msg);
+  }
+
+  .msg-body.mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--trace-code);
+  }
+
+  .tool-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--bg-tool);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--trace-tool);
+  }
+
+  /* Extension second layer (distinct purple layer) */
+  .ext-layer {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: var(--bg-ext-layer);
+    border: 1px solid rgba(160, 107, 148, 0.35);
+    border-left: 2px solid var(--stage-plum);
+  }
+
+  .ext-layer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .ext-layer-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 14px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--stage-plum);
+  }
+
+  .ext-layer-body {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--trace-msg);
+  }
+
+  /* Provider header inside panel */
+  .provider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--rule-index);
+  }
+
+  .provider-id {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .provider-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    letter-spacing: 0.4px;
+    color: var(--ink-heading);
+  }
+
+  .provider-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    letter-spacing: 0.4px;
+    color: var(--rust-provider);
+  }
+
+  /* Request toggle (Req 1 vs Req 2) */
+  .req-toggle {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg-card);
+    padding: 3px;
+    border-radius: 5px;
+    border: 1px solid var(--border-card);
+  }
+
+  .req-tab {
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-muted);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .req-tab.active {
+    background: var(--bg-scenario-selected);
+    color: var(--ink-heading);
+  }
+
+  /* JSON payload block */
+  .payload-label {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-heading);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .json-pre {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--ink-muted);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .j-key {
+    color: var(--ink-muted);
+  }
+
+  .j-str {
+    color: var(--trace-json-str);
+  }
+
+  .j-num {
+    color: var(--trace-code);
+  }
+
+  .j-add {
+    display: block;
+    background: rgba(160, 107, 148, 0.14);
+    border-left: 2px solid var(--stage-plum);
+    padding-left: 6px;
+    margin-left: -8px;
+  }
+
+  /* Bash output box */
+  .bash-out {
+    margin-top: 10px;
+    background: var(--bg-msg);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 19px;
+    color: var(--trace-msg);
+  }
+
+  /* Loop agreed chip */
+  .agreed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .agreed-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: var(--bg-agreed);
+    color: var(--trace-agreed);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 14px;
+    letter-spacing: 0.4px;
+  }
+
+  /* Summary card */
+  .summary-card {
+    margin-top: 96px;
+    padding: 20px 24px;
+  }
+
+  .summary-label {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink-body);
+  }
+
+  .summary-grid {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .summary-fig {
+    font-size: 26px;
+    line-height: 30px;
+    font-weight: 700;
+    color: var(--rust-figure);
+  }
+
+  .summary-cap {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-muted);
+  }
+
+  /* Under the hood rust rule */
+  .rust-rule-wrap {
+    margin-top: 132px;
+    width: 100%;
+    height: 1px;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  .rust-rule {
+    height: 1px;
+    width: 100%;
+    background: var(--rust-rule);
+    transform-origin: left center;
+  }
+
+  .section-heading {
+    margin-top: 96px;
+    font-size: 27px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--ink-heading);
+  }
+
+  /* Chapters */
+  .chapter {
+    margin-top: 76px;
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    gap: 48px;
+    align-items: start;
+  }
+
+  .chapter-title {
+    font-size: 27px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--ink-heading);
+  }
+
+  .chapter-copy {
+    margin-top: 20px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--ink-body);
+  }
+
+  /* Agent loop 10-step trace */
+  .loop-steps {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .loop-step {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rule-index);
+  }
+
+  .loop-step:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .loop-step-id {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--trace-code);
+  }
+
+  .loop-step-desc {
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-timeline);
+  }
+
+  /* Source footer */
+  .source-footer {
+    margin-top: 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .source-footer.dimmed {
+    opacity: 0.44;
+  }
+
+  .source-meta-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-muted);
+    letter-spacing: 0.4px;
+  }
+
+  .source-meta-file {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--trace-source);
+  }
+
+  /* Context assembly chapter */
+  .replay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 5px;
+    background: var(--bg-replay);
+    border: 1px solid var(--border-replay);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-body);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  }
+
+  .replay-btn:hover {
+    background: var(--bg-replay-hover);
+    border-color: var(--border-scenario-selected);
+    color: var(--ink-heading);
+  }
+
+  .stage-rows {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .stage-row {
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    gap: 14px;
+    align-items: start;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+
+  .stage-row.replaying {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  .stage-row-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink-body);
+    padding-top: 12px;
+  }
+
+  /* Extensions chapter */
+  .extensions-section {
+    margin-top: 112px;
+  }
+
+  .extensions-lead {
+    margin-top: 20px;
+    max-width: 790px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--ink-body);
+  }
+
+  .ext-card-gap {
+    margin-top: 36px;
+  }
+
+  .hook-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hook-row {
+    display: grid;
+    grid-template-columns: 156px 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .hook-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--bg-ext-chip);
+    color: var(--rust-ext-chip);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 14px;
+    letter-spacing: 0.3px;
+    width: fit-content;
+  }
+
+  /* Explore card */
+  .explore-card {
+    margin-top: 132px;
+  }
+
+  .explore-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--ink-heading);
+  }
+
+  .explore-sub {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--ink-trace);
+  }
+
+  .explore-bar {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 64px;
+    padding: 20px;
+    border-radius: 6px;
+    background: var(--rust-bar);
+    color: var(--bg-page);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 700;
+    transition: background-color 150ms ease, transform 100ms ease;
+  }
+
+  .explore-bar:hover {
+    background: var(--rust-bar-hover);
+  }
+
+  .explore-bar:active {
+    transform: translateY(1px);
+  }
+
+  /* Motion classes (only applied when JS enables motion & user allows motion) */
+  @media (prefers-reduced-motion: no-preference) {
+    .js-motion .anim-title {
+      opacity: 0;
+      transform: translateY(12px);
+      animation: riseIn 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .js-motion .anim-lead {
+      opacity: 0;
+      animation: fadeIn 400ms ease 100ms forwards;
+    }
+
+    .js-motion .anim-prompt {
+      opacity: 0;
+      transform: translateY(16px);
+      animation: riseIn 500ms cubic-bezier(0.22, 1, 0.36, 1) 300ms forwards;
+    }
+
+    .js-motion .reveal-row .half-trace,
+    .js-motion .reveal-row .half-concept {
+      opacity: 0;
+      transition: opacity 300ms ease;
+    }
+
+    .js-motion .reveal-row.in-view .half-trace {
+      opacity: 1;
+    }
+
+    .js-motion .reveal-row.in-view .half-concept {
+      opacity: 1;
+      transition-delay: 120ms;
+    }
+
+    .js-motion .rust-rule {
+      transform: scaleX(0);
+      transition: transform 800ms linear;
+    }
+
+    .js-motion .rust-rule.in-view {
+      transform: scaleX(1);
+    }
+
+    .js-motion .loop-step {
+      opacity: 0;
+      transition: opacity 200ms ease;
+    }
+
+    .js-motion .loop-steps.in-view .loop-step {
+      opacity: 1;
+    }
+
+    .js-motion .payload-reveal {
+      opacity: 0;
+      transition: opacity 250ms ease;
+    }
+
+    .js-motion .payload-reveal.in-view {
+      opacity: 1;
+    }
+  }
+
+  @keyframes riseIn {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fadeIn {
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Responsive: <= 1180px */
+  @media (max-width: 1180px) {
+    .sidebar {
+      width: 240px;
+    }
+    .reading-col {
+      padding-right: 28px;
+    }
+    .timeline-row {
+      gap: 24px;
+    }
+    .chapter {
+      grid-template-columns: 1fr 1fr;
+      gap: 36px;
+    }
+  }
+
+  /* Responsive: <= 900px */
+  @media (max-width: 900px) {
+    .mobile-bar {
+      display: block;
+    }
+    .sidebar {
+      display: none;
+    }
+    .reading-col {
+      padding: 40px 28px 96px;
+    }
+    .timeline-spine,
+    .timeline-dot {
+      display: none;
+    }
+    .timeline-row {
+      grid-template-columns: 1fr;
+      gap: 18px;
+      min-height: auto;
+      margin-bottom: 28px;
+    }
+    .half-left,
+    .half-right {
+      padding: 0;
+    }
+    /* Every trace card comes before its concept on mobile */
+    .timeline-row .half-trace {
+      order: 1;
+    }
+    .timeline-row .half-concept {
+      order: 2;
+    }
+    .concept-block {
+      padding-top: 4px;
+    }
+    .chapter {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+    .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px;
+    }
+    .stage-row,
+    .hook-row {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .stage-row-label {
+      padding-top: 0;
+    }
+  }
+
+  /* Responsive: <= 600px */
+  @media (max-width: 600px) {
+    .reading-col {
+      padding: 32px 20px 80px;
+    }
+    .hero-title {
+      font-size: 34px;
+      line-height: 39px;
+    }
+    .hero-lead {
+      font-size: 18px;
+      line-height: 26px;
+    }
+    .json-pre {
+      font-size: 10.5px;
+    }
+    .mobile-scenarios-drawer {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Mobile Header Bar (<= 900px) -->
+  <header class="mobile-bar">
+    <div class="mobile-bar-top">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+          <circle cx="15" cy="15" r="15" fill="#b14d35"/>
+          <path d="M5 9.5L24 15L5 20.5" stroke="#191719" stroke-width="1.6"/>
+          <line x1="4" y1="15" x2="24" y2="15" stroke="#191719" stroke-width="1.6"/>
+        </svg>
+        <span class="brand-name">Redesign</span>
+      </div>
+      <button type="button" class="mobile-disclosure-btn" id="mobileScenariosBtn" aria-expanded="false" aria-controls="mobileScenariosDrawer">
+        <span>Scenarios</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+    </div>
+    <div class="mobile-scenarios-drawer" id="mobileScenariosDrawer" role="group" aria-label="Recorded scenarios"></div>
+  </header>
+
+  <div class="page-shell">
+    <!-- Left Sidebar (286px, scrolls with page) -->
+    <aside class="sidebar" aria-label="Scenarios and contents">
+      <a href="#top" class="brand">
+        <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+          <circle cx="15" cy="15" r="15" fill="#b14d35"/>
+          <path d="M5 9.5L24 15L5 20.5" stroke="#191719" stroke-width="1.6"/>
+          <line x1="4" y1="15" x2="24" y2="15" stroke="#191719" stroke-width="1.6"/>
+        </svg>
+        <span class="brand-name">Redesign</span>
+      </a>
+
+      <div class="sidebar-label">Scenarios</div>
+      <div class="scenario-list" id="desktopScenarioList" role="tablist" aria-label="Coding agent scenarios">
+        <button type="button" class="scenario-btn active" data-scenario="vanilla" role="tab" aria-selected="true">
+          <span class="scenario-emblem">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.25" stroke="#969196" stroke-width="1.25"/>
+              <line x1="12" y1="6" x2="12" y2="18" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="6" y1="12" x2="18" y2="12" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7.76" y1="7.76" x2="16.24" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="16.24" y1="7.76" x2="7.76" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="scenario-text">
+            <span class="scenario-title">pi coding agent</span>
+            <span class="scenario-sub">Vanilla, no extensions</span>
+          </span>
+        </button>
+
+        <button type="button" class="scenario-btn" data-scenario="ponytail" role="tab" aria-selected="false">
+          <span class="scenario-emblem">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.25" stroke="#969196" stroke-width="1.25"/>
+              <line x1="12" y1="6" x2="12" y2="18" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="6" y1="12" x2="18" y2="12" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7.76" y1="7.76" x2="16.24" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="16.24" y1="7.76" x2="7.76" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="scenario-text">
+            <span class="scenario-title">pi + ponytail</span>
+            <span class="scenario-sub">One small extension</span>
+          </span>
+        </button>
+
+        <button type="button" class="scenario-btn" data-scenario="agentsmd" role="tab" aria-selected="false">
+          <span class="scenario-emblem">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.25" stroke="#969196" stroke-width="1.25"/>
+              <line x1="12" y1="6" x2="12" y2="18" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="6" y1="12" x2="18" y2="12" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7.76" y1="7.76" x2="16.24" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="16.24" y1="7.76" x2="7.76" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="scenario-text">
+            <span class="scenario-title">AGENTS.md + skills</span>
+            <span class="scenario-sub">Discovery &amp; templates</span>
+          </span>
+        </button>
+
+        <button type="button" class="scenario-btn" data-scenario="anthropic" role="tab" aria-selected="false">
+          <span class="scenario-emblem">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.25" stroke="#969196" stroke-width="1.25"/>
+              <line x1="12" y1="6" x2="12" y2="18" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="6" y1="12" x2="18" y2="12" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7.76" y1="7.76" x2="16.24" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="16.24" y1="7.76" x2="7.76" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="scenario-text">
+            <span class="scenario-title">Wire format: Anthropic</span>
+            <span class="scenario-sub">A different provider</span>
+          </span>
+        </button>
+
+        <button type="button" class="scenario-btn" data-scenario="author" role="tab" aria-selected="false">
+          <span class="scenario-emblem">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10.25" stroke="#969196" stroke-width="1.25"/>
+              <line x1="12" y1="6" x2="12" y2="18" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="6" y1="12" x2="18" y2="12" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7.76" y1="7.76" x2="16.24" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="16.24" y1="7.76" x2="7.76" y2="16.24" stroke="#ecebea" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="scenario-text">
+            <span class="scenario-title">Author a tiny extension</span>
+            <span class="scenario-sub">@redesign/hello-world</span>
+          </span>
+        </button>
+      </div>
+
+      <nav class="contents-block" aria-label="Page contents">
+        <div class="contents-heading">Contents</div>
+        <ul class="contents-list">
+          <li class="contents-item">
+            <a href="#the-prompt" class="contents-link active">
+              <span class="contents-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+                  <polyline points="16 7 22 7 22 13"/>
+                </svg>
+              </span>
+              <span>The prompt</span>
+            </a>
+          </li>
+          <li class="contents-item">
+            <a href="#the-agent-run" class="contents-link">
+              <span class="contents-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <polyline points="12 7 12 12 15.5 14"/>
+                </svg>
+              </span>
+              <span>The agent run</span>
+            </a>
+          </li>
+          <li class="contents-item">
+            <a href="#under-the-hood" class="contents-link">
+              <span class="contents-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"/>
+                  <line x1="8" y1="12" x2="21" y2="12"/>
+                  <line x1="8" y1="18" x2="21" y2="18"/>
+                  <circle cx="4" cy="6" r="1"/>
+                  <circle cx="4" cy="12" r="1"/>
+                  <circle cx="4" cy="18" r="1"/>
+                </svg>
+              </span>
+              <span>Under the hood</span>
+            </a>
+          </li>
+          <li class="contents-item">
+            <a href="#extensions" class="contents-link">
+              <span class="contents-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                </svg>
+              </span>
+              <span>Extensions</span>
+            </a>
+          </li>
+          <li class="contents-item">
+            <a href="#explore-code" class="contents-link">
+              <span class="contents-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="6" y1="3" x2="6" y2="15"/>
+                  <circle cx="18" cy="6" r="3"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <path d="M18 9a9 9 0 0 1-9 9"/>
+                </svg>
+              </span>
+              <span>Explore the code</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="jump-block">
+        <div class="jump-heading">Jump to section</div>
+        <div class="jump-list">
+          <a href="#the-agent-run" class="jump-link">The agent run</a>
+          <a href="#under-the-hood" class="jump-link">Under the hood</a>
+          <a href="#extensions" class="jump-link">Extensions</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Reading Column -->
+    <main class="reading-col" id="top">
+      <header>
+        <h1 class="hero-title anim-title">How a coding agent works</h1>
+        <p class="hero-lead anim-lead">
+          <strong>An agent is a small program around a large language model.</strong> It gathers context, calls the model, runs the tools the model asks for, and loops until the job is done.
+        </p>
+      </header>
+
+      <!-- Prompt Card -->
+      <section class="card prompt-card anim-prompt" id="the-prompt" aria-label="Recorded prompt">
+        <div class="card-meta-row">
+          <span class="badge badge-prompt">PROMPT</span>
+          <span class="mono-note" id="promptMetaNote">LOCALSESSION · 14:02:11 · pi 1.10.0</span>
+        </div>
+        <h2 class="prompt-sentence">List the files in this directory using bash, then tell me how many there are.</h2>
+        <p class="prompt-sub" id="promptSubCopy">
+          Everything below follows from this one sentence. The harness turns it into a conversation the model can act on, then keeps going until the model stops asking for tools.
+        </p>
+
+        <!-- Predict & Check interactive bar -->
+        <div class="interactive-bar">
+          <div class="predict-box">
+            <div class="predict-label">Predict before reading the trace</div>
+            <div class="predict-q" id="predictQuestion">After bash returns a.txt and b.txt, what does pi send in Request 2?</div>
+            <div class="predict-options" id="predictOptions">
+              <button type="button" class="predict-btn" data-choice="0">Only the bash output</button>
+              <button type="button" class="predict-btn" data-choice="1">System + prompt + tool call + tool result</button>
+              <button type="button" class="predict-btn" data-choice="2">A session ID so the model recalls turn 1</button>
+            </div>
+            <div class="predict-feedback" id="predictFeedback"></div>
+          </div>
+          <div class="scenario-pill-row">
+            <span class="meta-chip">WORKSPACE <strong>a.txt, b.txt</strong></span>
+            <span class="meta-chip">SCENARIO <strong id="activeScenarioTag">pi 1.10.0 (vanilla)</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10-Stage Timeline -->
+      <section class="timeline-wrap" id="the-agent-run" aria-label="Agent run timeline">
+        <div class="timeline-spine" aria-hidden="true"></div>
+
+        <!-- 01. Session starts (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="session">
+          <div class="timeline-dot" style="--dot-color: var(--stage-session);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-session">SESSION</span>
+                <span class="mono-note">14:02:11 · LOCAL</span>
+              </div>
+              <h3 class="trace-title">Session starts</h3>
+              <p class="trace-desc">A session is opened with a model, a working directory, and an empty conversation.</p>
+              <div class="trace-panel" style="--panel-accent: var(--stage-session);">
+                <div class="trace-mono">› Session opened</div>
+                <div class="trace-subline" id="stage1Model">Model claude-sonnet-4-5</div>
+                <div class="chip-row">
+                  <span class="meta-chip">WORKDIR <strong>/tmp/agent-demo</strong></span>
+                  <span class="meta-chip">CONV <strong>0 messages</strong></span>
+                </div>
+              </div>
+              <div class="ext-layer" id="extStage1" hidden></div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">A session is a container, not a brain.</h4>
+              <p class="concept-copy">The model itself is stateless. The session keeps the working directory, the approved tools, and the conversation so far. Nothing is remembered between sessions except what is written down.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>session.ts:48</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 02. Prompt arrives (Concept Left, Trace Right) -->
+        <article class="timeline-row reveal-row" data-stage="prompt">
+          <div class="timeline-dot" style="--dot-color: var(--stage-prompt);"></div>
+          <div class="half-left half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">Your prompt is one message.</h4>
+              <p class="concept-copy">It is tagged role: user and appended to the conversation. The harness does not interpret it; it is passed through to the model verbatim, with the rest of the context around it.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>session.ts:112</span>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-user">USER</span>
+                <span class="mono-note">14:02:11</span>
+              </div>
+              <h3 class="trace-title">Prompt arrives</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-prompt);">
+                <div class="msg-row">
+                  <div class="msg-header">
+                    <span class="msg-time">
+                      14:02:11
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"/>
+                      </svg>
+                    </span>
+                    <span class="mono-note">role: user</span>
+                  </div>
+                  <div class="msg-body">List the files in this directory using bash, then tell me how many there are.</div>
+                </div>
+              </div>
+              <div class="ext-layer" id="extStage2" hidden></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 03. System prompt built (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="system">
+          <div class="timeline-dot" style="--dot-color: var(--stage-system);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-system">SYSTEM</span>
+                <span class="mono-note">BUILT ONCE PER SESSION</span>
+              </div>
+              <h3 class="trace-title">System prompt built</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-system);">
+                <div class="msg-row">
+                  <div class="msg-body" id="stage3SystemPrompt">You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.</div>
+                </div>
+              </div>
+              <div class="ext-layer" id="extStage3" hidden></div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">The system prompt sets the role.</h4>
+              <p class="concept-copy">It is assembled once when the session starts and prepended to every request. It tells the model what it is, which tools exist, and how to answer. It is the harness speaking before the user does.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>system-prompt.ts:34</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 04. Agent run begins (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="run">
+          <div class="timeline-dot" style="--dot-color: var(--stage-run);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-run">RUN</span>
+                <span class="mono-note">LOOP ENTRY</span>
+              </div>
+              <h3 class="trace-title rust">Agent run begins</h3>
+              <p class="trace-desc">The harness hands the conversation to the agent loop.</p>
+              <div class="trace-panel" style="--panel-accent: var(--stage-run);">
+                <div class="trace-mono">while (true) { await step(messages, tools); }</div>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">One run, several requests.</h4>
+              <p class="concept-copy">A single user prompt usually takes several model requests. Each request ends in an answer or in a request to use a tool; the loop continues until the model answers without one.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>agent-loop.ts:251</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 05. Context assembly (Concept Left, Trace Right) -->
+        <article class="timeline-row reveal-row" data-stage="context">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">Context is rebuilt every time.</h4>
+              <p class="concept-copy">Before each request the harness gathers what the model may see: the system prompt, the conversation so far, and the tools available. Nothing is cached across requests.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>messages.ts:89</span>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">CONTEXT</span>
+                <div class="req-toggle" role="tablist" aria-label="Inspect request 1 or 2">
+                  <button type="button" class="req-tab active" data-req="1" id="ctxReq1Btn">REQ 1 OF 2</button>
+                  <button type="button" class="req-tab" data-req="2" id="ctxReq2Btn">REQ 2 OF 2</button>
+                </div>
+              </div>
+              <h3 class="trace-title">Context assembly</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="msg-stack" id="contextAssemblyRows">
+                  <div class="msg-row">
+                    <div class="msg-header"><span class="mono-note">SYSTEM</span></div>
+                    <div class="msg-body">You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.</div>
+                  </div>
+                  <div class="msg-row">
+                    <div class="msg-header"><span class="mono-note">USER</span></div>
+                    <div class="msg-body">List the files in this directory using bash, then tell me how many there are.</div>
+                  </div>
+                  <div class="msg-row">
+                    <div class="msg-header"><span class="mono-note">TOOLS</span></div>
+                    <div class="chip-row" style="margin-top:0;">
+                      <span class="tool-chip">bash</span>
+                      <span class="tool-chip">read</span>
+                      <span class="tool-chip">write</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 06. Provider request (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="provider">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">WIRE</span>
+                <span class="mono-note">14:02:12 · HTTPS</span>
+              </div>
+              <h3 class="trace-title">Provider request</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="provider-head">
+                  <div class="provider-id">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <circle cx="10" cy="10" r="10" fill="#c9a227"/>
+                      <path d="M2 7C6.5 8 11.5 10.5 17 15.5" stroke="#191719" stroke-width="1.35"/>
+                      <path d="M4.5 3.5C9 5.5 13.5 8.5 18.5 12.5" stroke="#191719" stroke-width="1.35"/>
+                      <path d="M1.5 11.5C5.5 12.5 9.5 14.5 13.5 18" stroke="#191719" stroke-width="1.35"/>
+                    </svg>
+                    <div>
+                      <div class="provider-name" id="stage6ProviderName">ANTHROPIC</div>
+                      <div class="provider-sub" id="stage6ProviderSub">MESSAGES API</div>
+                    </div>
+                  </div>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7fa877" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Sent">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="5 12 12 5 19 12"/>
+                  </svg>
+                </div>
+                <div class="payload-label">
+                  <span>Payload</span>
+                  <span class="mono-note" id="stage6PayloadTag">POST /v1/messages</span>
+                </div>
+                <pre class="json-pre" id="stage6Json">{
+  <span class="j-key">"model"</span>: <span class="j-str">"claude-sonnet-4-5"</span>,
+  <span class="j-key">"system"</span>: <span class="j-str">"You are a coding agent."</span>,
+  <span class="j-key">"messages"</span>: [
+    { <span class="j-key">"role"</span>: <span class="j-str">"user"</span>, <span class="j-key">"content"</span>: <span class="j-str">"List the files..."</span> }
+  ],
+  <span class="j-key">"tools"</span>: [<span class="j-str">"bash"</span>, <span class="j-str">"read"</span>, <span class="j-str">"write"</span>],
+  <span class="j-key">"max_tokens"</span>: <span class="j-num">4096</span>
+}</pre>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">The request goes out over the wire.</h4>
+              <p class="concept-copy">The conversation is serialised and sent to the model provider. The harness waits with nothing to add; what comes back decides the next step.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>anthropic-provider.ts:142</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 07. Model replies (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="reply">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">ASSISTANT</span>
+                <span class="mono-note">14:02:14 · TOOL CALL</span>
+              </div>
+              <h3 class="trace-title">Model replies</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="msg-row">
+                  <div class="msg-header">
+                    <span class="badge badge-plum">ASSISTANT</span>
+                    <span class="mono-note">stop_reason: tool_use</span>
+                  </div>
+                  <div class="msg-body mono">bash({ "command": "ls -1" }) // list the workspace</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">The model asks for a tool.</h4>
+              <p class="concept-copy">Instead of answering, the model asks the harness to run a command. It does not know what is in the directory; it only knows that bash can tell it.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>agent-loop.ts:278</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 08. Tool runs (Concept Left, Trace Right) -->
+        <article class="timeline-row reveal-row" data-stage="tool">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">Tools run on your machine.</h4>
+              <p class="concept-copy">The harness executes the command in the session's working directory, with the permissions the user approved. The output comes back as a message the model can read.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>tools/bash.ts:54</span>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">TOOL</span>
+                <span class="mono-note">EXIT 0 · 41MS</span>
+              </div>
+              <h3 class="trace-title">Tool runs</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="trace-mono">RUNNING bash · ls -1</div>
+                <div class="bash-out">a.txt<br>b.txt</div>
+              </div>
+              <div class="ext-layer" id="extStage8" hidden></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 09. Turn ends (Trace Left, Concept Right) -->
+        <article class="timeline-row reveal-row" data-stage="turn">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">TOOL</span>
+                <span class="mono-note">CONVERSATION GROWS</span>
+              </div>
+              <h3 class="trace-title">Turn ends</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="msg-row">
+                  <div class="msg-header">
+                    <span class="badge badge-plum">TOOL RESULT</span>
+                    <span class="mono-note">tool_use_id: toolu_01</span>
+                  </div>
+                  <div class="msg-body mono">2 files (a.txt, b.txt)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">The result joins the conversation.</h4>
+              <p class="concept-copy">The tool output is appended as a message. The conversation now has four messages; the next request will carry all of them.</p>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>agent-loop.ts:304</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 10. Loop decides (Concept Left, Trace Right) -->
+        <article class="timeline-row reveal-row" data-stage="loop">
+          <div class="timeline-dot" style="--dot-color: var(--stage-plum);"></div>
+          <div class="half-left half-concept">
+            <div class="concept-block">
+              <h4 class="concept-title">Ask again, with everything.</h4>
+              <p class="concept-copy">The loop runs a second request with the tool result in context. This time the model answers without asking for a tool ("There are 2 files: a.txt and b.txt."), so pi settles and the session ends.</p>
+              <div class="concept-total" id="stage10Total">Total: 2 model requests · 1 tool call</div>
+              <div class="source-inline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <line x1="3" y1="12" x2="9" y2="12"/>
+                  <line x1="15" y1="12" x2="21" y2="12"/>
+                </svg>
+                <span>agent-loop.ts:319</span>
+              </div>
+            </div>
+          </div>
+          <div class="half-right half-trace">
+            <div class="card">
+              <div class="card-meta-row">
+                <span class="badge badge-plum">LOOP</span>
+                <span class="mono-note">REQUEST 2 OF 2</span>
+              </div>
+              <h3 class="trace-title">Loop decides</h3>
+              <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+                <div class="agreed-row">
+                  <div class="trace-mono">CONTEXT · <span id="stage10MsgCount">4 messages</span></div>
+                  <span class="agreed-pill">AGREED</span>
+                </div>
+                <div class="msg-row" style="margin-top:12px;">
+                  <div class="msg-header">
+                    <span class="mono-note">FINAL ASSISTANT REPLY</span>
+                    <span class="mono-note">stop_reason: end_turn</span>
+                  </div>
+                  <div class="msg-body">There are 2 files in this directory: a.txt and b.txt.</div>
+                </div>
+              </div>
+              <div class="ext-layer" id="extStage10" hidden></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Summary Card -->
+      <section class="card summary-card" aria-label="Run summary">
+        <div class="summary-label">Summary</div>
+        <div class="summary-grid">
+          <div>
+            <div class="summary-fig" id="sumPrompts">1</div>
+            <div class="summary-cap">User prompt</div>
+          </div>
+          <div>
+            <div class="summary-fig" id="sumRequests">2</div>
+            <div class="summary-cap">Model requests</div>
+          </div>
+          <div>
+            <div class="summary-fig" id="sumTools">1</div>
+            <div class="summary-cap">Tool call</div>
+          </div>
+          <div>
+            <div class="summary-fig" id="sumMessages">6</div>
+            <div class="summary-cap">Messages</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Under the hood -->
+      <div class="rust-rule-wrap" id="under-the-hood">
+        <div class="rust-rule" id="rustRule"></div>
+      </div>
+
+      <h2 class="section-heading">Under the hood</h2>
+
+      <!-- Chapter 1: The agent loop -->
+      <section class="chapter" aria-labelledby="ch-loop-title">
+        <div>
+          <h3 class="chapter-title" id="ch-loop-title">The agent loop</h3>
+          <p class="chapter-copy">
+            The whole run is one while loop. Each pass sends the conversation to the model and looks at what came back. An answer with no tool call ends the loop; a tool call adds a message and runs again. There is no fixed limit in the harness; the model decides when the job is done.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-meta-row">
+            <span class="badge badge-run">AGENT LOOP</span>
+            <span class="mono-note">RUN 1 · LIVE TRACE</span>
+          </div>
+          <div class="loop-steps" id="loopSteps">
+            <div class="loop-step"><div class="loop-step-id">01 SESSION STARTS</div><div class="loop-step-desc">A session is opened with a model, a working directory, and an empty conversation.</div></div>
+            <div class="loop-step"><div class="loop-step-id">02 PROMPT ARRIVES</div><div class="loop-step-desc">It is tagged role: user and appended to the conversation.</div></div>
+            <div class="loop-step"><div class="loop-step-id">03 SYSTEM PROMPT BUILT</div><div class="loop-step-desc">Assembled once when the session starts and prepended to every request.</div></div>
+            <div class="loop-step"><div class="loop-step-id">04 AGENT RUN BEGINS</div><div class="loop-step-desc">The harness hands the conversation to the agent loop.</div></div>
+            <div class="loop-step"><div class="loop-step-id">05 CONTEXT ASSEMBLY</div><div class="loop-step-desc">The system prompt, the conversation so far, and the tools available.</div></div>
+            <div class="loop-step"><div class="loop-step-id">06 PROVIDER REQUEST</div><div class="loop-step-desc">The conversation is serialised and sent to the model provider.</div></div>
+            <div class="loop-step"><div class="loop-step-id">07 MODEL REPLIES</div><div class="loop-step-desc">The model asks the harness to run a command.</div></div>
+            <div class="loop-step"><div class="loop-step-id">08 TOOL RUNS</div><div class="loop-step-desc">The harness executes the command in the working directory.</div></div>
+            <div class="loop-step"><div class="loop-step-id">09 TURN ENDS</div><div class="loop-step-desc">The tool output is appended as a message.</div></div>
+            <div class="loop-step"><div class="loop-step-id">10 LOOP DECIDES</div><div class="loop-step-desc">The model answers without a tool, so the run ends.</div></div>
+          </div>
+          <div class="source-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#89838b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <line x1="3" y1="12" x2="9" y2="12"/>
+              <line x1="15" y1="12" x2="21" y2="12"/>
+            </svg>
+            <div>
+              <div class="source-meta-label">SOURCE</div>
+              <div class="source-meta-file">agent-loop.ts:251</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chapter 2: Context assembly -->
+      <section class="chapter" aria-labelledby="ch-context-title">
+        <div>
+          <h3 class="chapter-title" id="ch-context-title">Context assembly</h3>
+          <p class="chapter-copy">
+            Every request is built from scratch. The harness puts the system prompt first, then the conversation in order, then the list of tools the model may call. Nothing persists on the provider's side between requests; if it is not in this payload, the model cannot see it.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-meta-row">
+            <div>
+              <span class="badge badge-plum">CONTEXT ASSEMBLY</span>
+              <span class="mono-note" style="margin-left:8px;">REQUEST 2 OF 2</span>
+            </div>
+            <button type="button" class="replay-btn" id="replayBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <polyline points="3 3 3 8 8 8"/>
+              </svg>
+              <span>Replay</span>
+            </button>
+          </div>
+          <div class="stage-rows" id="replayStageRows">
+            <div class="stage-row">
+              <div class="stage-row-label">SYSTEM</div>
+              <div class="msg-row">
+                <div class="msg-body">You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.</div>
+              </div>
+            </div>
+            <div class="stage-row">
+              <div class="stage-row-label">CONVERSATION</div>
+              <div class="msg-stack">
+                <div class="msg-row">
+                  <div class="msg-header"><span class="mono-note">USER</span></div>
+                  <div class="msg-body">List the files in this directory using bash, then tell me how many there are.</div>
+                </div>
+                <div class="msg-row">
+                  <div class="msg-header"><span class="mono-note">ASSISTANT</span></div>
+                  <div class="msg-body mono">bash({ "command": "ls -1" })</div>
+                </div>
+                <div class="msg-row">
+                  <div class="msg-header"><span class="mono-note">TOOL</span></div>
+                  <div class="msg-body mono">2 files (a.txt, b.txt)</div>
+                </div>
+              </div>
+            </div>
+            <div class="stage-row">
+              <div class="stage-row-label">TOOLS</div>
+              <div class="msg-row">
+                <div class="chip-row" style="margin-top:0;">
+                  <span class="tool-chip">bash</span>
+                  <span class="tool-chip">read</span>
+                  <span class="tool-chip">write</span>
+                  <span class="tool-chip">edit</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="source-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#89838b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <line x1="3" y1="12" x2="9" y2="12"/>
+              <line x1="15" y1="12" x2="21" y2="12"/>
+            </svg>
+            <div>
+              <div class="source-meta-label">SOURCE</div>
+              <div class="source-meta-file">messages.ts:89</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chapter 3: Provider request -->
+      <section class="chapter" aria-labelledby="ch-provider-title">
+        <div>
+          <h3 class="chapter-title" id="ch-provider-title">Provider request</h3>
+          <p class="chapter-copy">
+            The assembled context is encoded as JSON and sent to the model provider over HTTPS. The harness waits for one reply: either text, or a request to call a tool. The request on the right is the first of the run, before any tool has run.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-meta-row">
+            <span class="badge badge-plum">PROVIDER REQUEST</span>
+            <span class="mono-note">14:02:12 · HTTPS</span>
+          </div>
+          <div class="trace-panel payload-reveal" id="providerPayloadBlock" style="--panel-accent: var(--stage-plum);">
+            <div class="provider-head">
+              <div class="provider-id">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="10" cy="10" r="10" fill="#c9a227"/>
+                  <path d="M2 7C6.5 8 11.5 10.5 17 15.5" stroke="#191719" stroke-width="1.35"/>
+                  <path d="M4.5 3.5C9 5.5 13.5 8.5 18.5 12.5" stroke="#191719" stroke-width="1.35"/>
+                  <path d="M1.5 11.5C5.5 12.5 9.5 14.5 13.5 18" stroke="#191719" stroke-width="1.35"/>
+                </svg>
+                <div>
+                  <div class="provider-name">ANTHROPIC</div>
+                  <div class="provider-sub">MESSAGES API</div>
+                </div>
+              </div>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7fa877" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="19" x2="12" y2="5"/>
+                <polyline points="5 12 12 5 19 12"/>
+              </svg>
+            </div>
+            <div class="payload-label"><span>Payload</span></div>
+            <pre class="json-pre">{
+  <span class="j-key">"model"</span>: <span class="j-str">"claude-sonnet-4-5"</span>,
+  <span class="j-key">"system"</span>: <span class="j-str">"You are a coding agent."</span>,
+  <span class="j-key">"messages"</span>: [
+    {
+      <span class="j-key">"role"</span>: <span class="j-str">"user"</span>,
+      <span class="j-key">"content"</span>: <span class="j-str">"List the files in this directory using bash, then tell me how many there are."</span>
+    }
+  ],
+  <span class="j-key">"tools"</span>: [<span class="j-str">"bash"</span>, <span class="j-str">"read"</span>, <span class="j-str">"write"</span>],
+  <span class="j-key">"max_tokens"</span>: <span class="j-num">4096</span>
+}</pre>
+          </div>
+          <div class="source-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#89838b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <line x1="3" y1="12" x2="9" y2="12"/>
+              <line x1="15" y1="12" x2="21" y2="12"/>
+            </svg>
+            <div>
+              <div class="source-meta-label">SOURCE</div>
+              <div class="source-meta-file">anthropic-provider.ts:142</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Extensions Chapter -->
+      <section class="extensions-section" id="extensions" aria-labelledby="ch-ext-title">
+        <h2 class="chapter-title" id="ch-ext-title">Extensions</h2>
+        <p class="extensions-lead">
+          A coding agent is extensible. An extension is a small package of hooks that runs inside the harness around the loop: before a prompt is sent, after each tool call, when a session ends. The agent below is the same agent with one extension attached.
+        </p>
+
+        <div class="card ext-card-gap">
+          <div class="card-meta-row">
+            <span class="badge badge-plum">EXTENSION HOOKS</span>
+            <span class="mono-note">RUN 2 · LIVE TRACE</span>
+          </div>
+          <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+            <div class="agreed-row">
+              <div class="trace-mono">CONTEXT · 4 messages</div>
+              <span class="agreed-pill">AGREED</span>
+            </div>
+          </div>
+          <div class="source-footer dimmed">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#89838b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <line x1="3" y1="12" x2="9" y2="12"/>
+              <line x1="15" y1="12" x2="21" y2="12"/>
+            </svg>
+            <div>
+              <div class="source-meta-label">SOURCE</div>
+              <div class="source-meta-file">agent-loop.ts:251</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card ext-card-gap">
+          <div class="card-meta-row">
+            <span class="badge badge-ext">EXT</span>
+            <span class="mono-note">@redesign/hello-world</span>
+          </div>
+          <h3 class="trace-title">Extension hooks into the loop</h3>
+          <p class="trace-desc">
+            Three moments in every run are open to extensions: when a prompt arrives, when a tool result comes back, and when the session ends. Each hook receives the event and may pass it on, change it, or stop it.
+          </p>
+          <div class="trace-panel" style="--panel-accent: var(--stage-plum);">
+            <div class="hook-rows">
+              <div class="hook-row">
+                <span class="hook-chip">ON-PROMPT</span>
+                <span class="trace-mono">hello-world: greeting the user</span>
+              </div>
+              <div class="hook-row">
+                <span class="hook-chip">ON-TOOL-RESULT</span>
+                <span class="trace-mono">hello-world: saw bash exit 0</span>
+              </div>
+              <div class="hook-row">
+                <span class="hook-chip">ON-SESSION-END</span>
+                <span class="trace-mono">hello-world: 6 messages in 11.4s</span>
+              </div>
+            </div>
+          </div>
+          <div class="source-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#89838b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <line x1="3" y1="12" x2="9" y2="12"/>
+              <line x1="15" y1="12" x2="21" y2="12"/>
+            </svg>
+            <div>
+              <div class="source-meta-label">SOURCE</div>
+              <div class="source-meta-file">extension-hooks.ts:63</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Explore the code Card -->
+      <section class="card explore-card" id="explore-code" aria-label="Explore the code">
+        <div class="explore-head">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#ecebea" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+          </svg>
+          <span>Explore the code</span>
+        </div>
+        <p class="explore-sub">Read the harness that drives this trace.</p>
+        <a href="#top" class="explore-bar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="#0c0b0d" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/>
+          </svg>
+          <span>Back to Redesign</span>
+        </a>
+      </section>
+    </main>
+  </div>
+
+<script>
+(function() {
+  // Enable progressive motion
+  document.documentElement.classList.add('js-motion');
+
+  // Scenario data for all 5 recorded runs
+  const SCENARIOS = {
+    vanilla: {
+      tag: 'pi 1.10.0 (vanilla)',
+      meta: 'LOCALSESSION · 14:02:11 · pi 1.10.0',
+      model: 'Model claude-sonnet-4-5',
+      systemPrompt: 'You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.',
+      providerName: 'ANTHROPIC',
+      providerSub: 'MESSAGES API',
+      payloadTag: 'POST /v1/messages',
+      predictQ: 'After bash returns a.txt and b.txt, what does pi send in Request 2?',
+      predictOpts: [
+        'Only the bash output',
+        'System + prompt + tool call + tool result',
+        'A session ID so the model recalls turn 1'
+      ],
+      predictAnswer: 1,
+      predictExplain: 'Correct: the model has no memory. Request 2 resends the system prompt, original user prompt, assistant tool call, and bash tool result.',
+      summary: { prompts: '1', requests: '2', tools: '1', messages: '6' },
+      totalText: 'Total: 2 model requests · 1 tool call',
+      msgCount: '4 messages',
+      ext: { 1: null, 2: null, 3: null, 8: null, 10: null }
+    },
+    ponytail: {
+      tag: 'pi + ponytail',
+      meta: 'LOCALSESSION · 14:08:03 · +ponytail',
+      model: 'Model claude-sonnet-4-5 · ext: ponytail',
+      systemPrompt: 'You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.',
+      providerName: 'ANTHROPIC',
+      providerSub: 'MESSAGES API',
+      payloadTag: 'POST /v1/messages',
+      predictQ: 'Where does the ponytail extension hook in to append its footer to the bash result?',
+      predictOpts: [
+        'Inside the LLM weights',
+        'In on-tool-result before turn ends',
+        'After the session closes'
+      ],
+      predictAnswer: 1,
+      predictExplain: 'Correct: ponytail intercepts the tool result in on-tool-result, tagging it before pi appends it to the conversation.',
+      summary: { prompts: '1', requests: '2', tools: '1', messages: '6' },
+      totalText: 'Total: 2 model requests · 1 tool call · 1 ext hook',
+      msgCount: '4 messages (+ext tag)',
+      ext: {
+        1: { tag: 'EXTENSION LAYER · PONYTAIL', body: 'Registered hook: on-tool-result (ponytail.ts:19)' },
+        2: null,
+        3: null,
+        8: { tag: 'EXTENSION LAYER · ON-TOOL-RESULT', body: 'ponytail appended metadata: [ponytail: 2 lines, 12 bytes]' },
+        10: null
+      }
+    },
+    agentsmd: {
+      tag: 'AGENTS.md + skills',
+      meta: 'LOCALSESSION · 14:14:22 · discovery',
+      model: 'Model claude-sonnet-4-5 · AGENTS.md loaded',
+      systemPrompt: 'You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly. [AGENTS.md: Prefer concise lists and exact counts.]',
+      providerName: 'ANTHROPIC',
+      providerSub: 'MESSAGES API',
+      payloadTag: 'POST /v1/messages',
+      predictQ: 'How does pi make AGENTS.md instructions visible to the model?',
+      predictOpts: [
+        'It reads AGENTS.md once and injects it into the system prompt',
+        'The model reads AGENTS.md automatically on the server',
+        'It runs a hidden bash call every turn'
+      ],
+      predictAnswer: 0,
+      predictExplain: 'Correct: during system prompt assembly, pi discovers AGENTS.md and skill templates from disk and appends them to the system prompt.',
+      summary: { prompts: '1', requests: '2', tools: '1', messages: '6' },
+      totalText: 'Total: 2 model requests · 1 tool call · 1 AGENTS.md',
+      msgCount: '4 messages',
+      ext: {
+        1: { tag: 'DISCOVERY LAYER · SESSION INIT', body: 'Found /tmp/agent-demo/AGENTS.md (184 bytes) + 1 skill template' },
+        2: null,
+        3: { tag: 'DISCOVERY LAYER · SYSTEM PROMPT', body: 'Injected AGENTS.md rules + skill manifest into system prompt (discovery.ts:74)' },
+        8: null,
+        10: null
+      }
+    },
+    anthropic: {
+      tag: 'Wire format: Anthropic',
+      meta: 'LOCALSESSION · 14:21:09 · wire trace',
+      model: 'Model claude-sonnet-4-5 · SSE stream',
+      systemPrompt: 'You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.',
+      providerName: 'ANTHROPIC',
+      providerSub: 'MESSAGES API · SSE',
+      payloadTag: 'POST /v1/messages (anthropic-version: 2023-06-01)',
+      predictQ: 'In Anthropic wire format, how is a tool result sent back in Request 2?',
+      predictOpts: [
+        'As a separate HTTP endpoint /v1/tool_results',
+        'As a role: "user" message containing a tool_result content block',
+        'As a URL query parameter'
+      ],
+      predictAnswer: 1,
+      predictExplain: 'Correct: Anthropic Messages API encodes tool outputs as a role: "user" message with type: "tool_result" matching tool_use_id.',
+      summary: { prompts: '1', requests: '2', tools: '1', messages: '6' },
+      totalText: 'Total: 2 HTTPS POSTs · 1 tool_use block',
+      msgCount: '4 messages (Anthropic blocks)',
+      ext: { 1: null, 2: null, 3: null, 8: null, 10: null }
+    },
+    author: {
+      tag: '@redesign/hello-world',
+      meta: 'LOCALSESSION · 14:29:40 · +hello-world',
+      model: 'Model claude-sonnet-4-5 · ext: hello-world',
+      systemPrompt: 'You are a coding agent. Use tools to inspect and edit the workspace. Answer plainly.',
+      providerName: 'ANTHROPIC',
+      providerSub: 'MESSAGES API',
+      payloadTag: 'POST /v1/messages',
+      predictQ: 'Which three lifecycle moments does @redesign/hello-world hook into?',
+      predictOpts: [
+        'on-prompt, on-tool-result, on-session-end',
+        'on-token, on-gpu, on-gc',
+        'Only before the session starts'
+      ],
+      predictAnswer: 0,
+      predictExplain: 'Correct: @redesign/hello-world registers on-prompt, on-tool-result, and on-session-end in extension-hooks.ts:63.',
+      summary: { prompts: '1', requests: '2', tools: '1', messages: '6' },
+      totalText: 'Total: 2 model requests · 1 tool call · 3 ext hooks',
+      msgCount: '4 messages',
+      ext: {
+        1: null,
+        2: { tag: 'EXTENSION LAYER · ON-PROMPT', body: 'hello-world: greeting the user (extension-hooks.ts:63)' },
+        3: null,
+        8: { tag: 'EXTENSION LAYER · ON-TOOL-RESULT', body: 'hello-world: saw bash exit 0 (extension-hooks.ts:71)' },
+        10: { tag: 'EXTENSION LAYER · ON-SESSION-END', body: 'hello-world: 6 messages in 11.4s (extension-hooks.ts:84)' }
+      }
+    }
+  };
+
+  let currentScenario = 'vanilla';
+  let currentReqView = 1;
+
+  // Render Context Assembly Request 1 vs Request 2
+  function renderContextAssembly(reqNum) {
+    currentReqView = reqNum;
+    const container = document.getElementById('contextAssemblyRows');
+    const b1 = document.getElementById('ctxReq1Btn');
+    const b2 = document.getElementById('ctxReq2Btn');
+    if (b1 && b2) {
+      b1.classList.toggle('active', reqNum === 1);
+      b2.classList.toggle('active', reqNum === 2);
+    }
+    const sc = SCENARIOS[currentScenario];
+    if (reqNum === 1) {
+      container.innerHTML = `
+        <div class="msg-row">
+          <div class="msg-header"><span class="mono-note">SYSTEM</span></div>
+          <div class="msg-body">${sc.systemPrompt}</div>
+        </div>
+        <div class="msg-row">
+          <div class="msg-header"><span class="mono-note">USER</span></div>
+          <div class="msg-body">List the files in this directory using bash, then tell me how many there are.</div>
+        </div>
+        <div class="msg-row">
+          <div class="msg-header"><span class="mono-note">TOOLS</span></div>
+          <div class="chip-row" style="margin-top:0;">
+            <span class="tool-chip">bash</span>
+            <span class="tool-chip">read</span>
+            <span class="tool-chip">write</span>
+          </div>
+        </div>`;
+    } else {
+      container.innerHTML = `
+        <div class="msg-row">
+          <div class="msg-header"><span class="mono-note">SYSTEM</span><span class="mono-note">RESENT</span></div>
+          <div class="msg-body">${sc.systemPrompt}</div>
+        </div>
+        <div class="msg-row">
+          <div class="msg-header"><span class="mono-note">USER</span><span class="mono-note">RESENT</span></div>
+          <div class="msg-body">List the files in this directory using bash, then tell me how many there are.</div>
+        </div>
+        <div class="msg-row" style="border-left:2px solid var(--stage-plum);">
+          <div class="msg-header"><span class="mono-note">ASSISTANT</span><span class="mono-note" style="color:var(--stage-plum);">ADDED IN TURN 1</span></div>
+          <div class="msg-body mono">bash({ "command": "ls -1" })</div>
+        </div>
+        <div class="msg-row" style="border-left:2px solid var(--stage-plum);">
+          <div class="msg-header"><span class="mono-note">TOOL RESULT</span><span class="mono-note" style="color:var(--stage-plum);">ADDED IN TURN 1</span></div>
+          <div class="msg-body mono">a.txt\\nb.txt</div>
+        </div>`;
+    }
+  }
+
+  document.getElementById('ctxReq1Btn').addEventListener('click', () => renderContextAssembly(1));
+  document.getElementById('ctxReq2Btn').addEventListener('click', () => renderContextAssembly(2));
+
+  // Render Predict & Check
+  function renderPredict(sc) {
+    document.getElementById('predictQuestion').textContent = sc.predictQ;
+    const optsEl = document.getElementById('predictOptions');
+    const fbEl = document.getElementById('predictFeedback');
+    fbEl.classList.remove('visible');
+    fbEl.textContent = '';
+    optsEl.innerHTML = sc.predictOpts.map((text, idx) =>
+      `<button type="button" class="predict-btn" data-choice="${idx}">${text}</button>`
+    ).join('');
+    optsEl.querySelectorAll('.predict-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const chosen = Number(btn.dataset.choice);
+        optsEl.querySelectorAll('.predict-btn').forEach(b => b.classList.remove('correct', 'wrong'));
+        if (chosen === sc.predictAnswer) {
+          btn.classList.add('correct');
+          fbEl.textContent = sc.predictExplain;
+        } else {
+          btn.classList.add('wrong');
+          fbEl.textContent = 'Not quite — check the trace below. ' + sc.predictExplain;
+        }
+        fbEl.classList.add('visible');
+      });
+    });
+  }
+
+  // Apply Scenario
+  function applyScenario(key) {
+    if (!SCENARIOS[key]) return;
+    currentScenario = key;
+    const sc = SCENARIOS[key];
+    const timeline = document.getElementById('the-agent-run');
+    timeline.classList.add('crossfade');
+
+    // Sync desktop & mobile scenario buttons
+    document.querySelectorAll('.scenario-btn').forEach(btn => {
+      const isMatch = btn.dataset.scenario === key;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', String(isMatch));
+    });
+
+    setTimeout(() => {
+      document.getElementById('promptMetaNote').textContent = sc.meta;
+      document.getElementById('activeScenarioTag').textContent = sc.tag;
+      document.getElementById('stage1Model').textContent = sc.model;
+      document.getElementById('stage3SystemPrompt').textContent = sc.systemPrompt;
+      document.getElementById('stage6ProviderName').textContent = sc.providerName;
+      document.getElementById('stage6ProviderSub').textContent = sc.providerSub;
+      document.getElementById('stage6PayloadTag').textContent = sc.payloadTag;
+      document.getElementById('stage10Total').textContent = sc.totalText;
+      document.getElementById('stage10MsgCount').textContent = sc.msgCount;
+
+      document.getElementById('sumPrompts').textContent = sc.summary.prompts;
+      document.getElementById('sumRequests').textContent = sc.summary.requests;
+      document.getElementById('sumTools').textContent = sc.summary.tools;
+      document.getElementById('sumMessages').textContent = sc.summary.messages;
+
+      // Extension purple second-layer callouts
+      [1, 2, 3, 8, 10].forEach(num => {
+        const el = document.getElementById('extStage' + num);
+        if (!el) return;
+        const data = sc.ext[num];
+        if (data) {
+          el.hidden = false;
+          el.innerHTML = `<div class="ext-layer-head"><span class="ext-layer-tag">${data.tag}</span></div><div class="ext-layer-body">${data.body}</div>`;
+        } else {
+          el.hidden = true;
+          el.innerHTML = '';
+        }
+      });
+
+      renderContextAssembly(currentReqView);
+      renderPredict(sc);
+      timeline.classList.remove('crossfade');
+    }, 140);
+  }
+
+  // Clone scenario buttons into mobile drawer
+  const desktopList = document.getElementById('desktopScenarioList');
+  const mobileDrawer = document.getElementById('mobileScenariosDrawer');
+  mobileDrawer.innerHTML = desktopList.innerHTML;
+
+  document.querySelectorAll('.scenario-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyScenario(btn.dataset.scenario);
+      mobileDrawer.classList.remove('open');
+      document.getElementById('mobileScenariosBtn').setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  // Mobile disclosure toggle
+  const mobileBtn = document.getElementById('mobileScenariosBtn');
+  mobileBtn.addEventListener('click', () => {
+    const isOpen = mobileDrawer.classList.toggle('open');
+    mobileBtn.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  // Initialize Predict & Check for vanilla
+  renderPredict(SCENARIOS.vanilla);
+
+  // Replay control in Context Assembly chapter
+  const replayBtn = document.getElementById('replayBtn');
+  replayBtn.addEventListener('click', () => {
+    const rows = document.querySelectorAll('#replayStageRows .stage-row');
+    rows.forEach(r => r.classList.add('replaying'));
+    rows.forEach((r, idx) => {
+      setTimeout(() => {
+        r.classList.remove('replaying');
+      }, 140 + idx * 120);
+    });
+  });
+
+  // Scroll-driven reveals
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!prefersReduced && 'IntersectionObserver' in window) {
+    const rowObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          rowObserver.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -15% 0px', threshold: 0.05 });
+
+    document.querySelectorAll('.reveal-row').forEach((row, idx) => {
+      if (idx === 0) {
+        setTimeout(() => row.classList.add('in-view'), 600);
+      } else {
+        rowObserver.observe(row);
+      }
+    });
+
+    const ruleEl = document.getElementById('rustRule');
+    const ruleObs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in-view');
+          ruleObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.2 });
+    ruleObs.observe(ruleEl);
+
+    const loopSteps = document.getElementById('loopSteps');
+    const loopObs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in-view');
+          e.target.querySelectorAll('.loop-step').forEach((s, i) => {
+            s.style.transitionDelay = (i * 50) + 'ms';
+          });
+          loopObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    loopObs.observe(loopSteps);
+
+    const payloadEl = document.getElementById('providerPayloadBlock');
+    const payloadObs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in-view');
+          payloadObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.2 });
+    payloadObs.observe(payloadEl);
+  } else {
+    document.querySelectorAll('.reveal-row, #rustRule, #loopSteps, #providerPayloadBlock').forEach(el => {
+      el.classList.add('in-view');
+    });
+  }
+
+  // Active contents link highlight on click
+  document.querySelectorAll('.contents-link').forEach(link => {
+    link.addEventListener('click', () => {
+      document.querySelectorAll('.contents-link').forEach(l => l.classList.remove('active'));
+      link.classList.add('active');
+    });
+  });
+})();
+</script>
+</body>
+</html>

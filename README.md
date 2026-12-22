@@ -4,7 +4,7 @@ Visual explanations of how the pi coding agent harness works, and of what extens
 
 Open [`labs/index.html`](labs/index.html) in a browser. It has five recorded scenarios: vanilla pi, ponytail, discovery, Anthropic wire format, and an authoring exercise. There is no server or build step.
 
-Each scenario shows the same harness map:
+Each scenario shows the same harness timeline (pick a scenario from the header dropdown):
 
 1. Your prompt arrives (`input`).
 2. Pi builds the system prompt (`before_agent_start`).
@@ -14,7 +14,7 @@ Each scenario shows the same harness map:
 6. Pi runs tool calls (`tool_call`, `tool_result`).
 7. The turn ends and the loop decides whether to go again (`turn_end`, `agent_before_settle`).
 
-At every step the page explains the concept, shows what the recorded run actually did, links the pi 1.10.0 source line that does it, and marks in purple what extensions changed. Click any step in the map to jump to it.
+At every step the inspector explains the concept, shows what the recorded run actually did, links the pi 1.10.0 source line that does it, and marks in purple what extensions changed. Click any stage in the timeline to inspect it, or use the prev/next buttons and arrow keys.
 
 ## What's here
 

@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inside the pi Harness — Interactive Coding-Agent Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-page: #ffffff;
+    --bg-panel: #fafafa;
+    --bg-chat: #fcfcfc;
+    --bg-tab-active: #f7f7f7;
+    --bg-pill: #f8f8f8;
+    --bg-avatar: #f5f5f5;
+
+    --ink-body: #292929;
+    --ink-strong: #222222;
+    --ink-intro: #666666;
+    --ink-muted: #999999;
+    --ink-faded: #aaaaaa;
+    --ink-msg: #161616;
+
+    --line-hair: #eeeeee;
+    --line-pill: #e8e8e8;
+    --line-ext: #dddddd;
+    --line-btn: #dcdcdc;
+
+    --accent-violet: #7059a8;
+    --accent-violet-dark: #6247a0;
+    --accent-req: #8b78b8;
+    --accent-tab: #9a8cc4;
+    --accent-ext-layer: #b9a3e8;
+    --accent-ext-bg: #f8f5fe;
+    --accent-ext-border: #dfd4f7;
+
+    --state-green: #43a365;
+    --state-green-bright: #2eb576;
+    --state-green-chip: #e4f5eb;
+    --state-green-chip-alt: #e9f6ed;
+
+    --tint-peach-bg: #fff7ed;
+    --tint-peach-border: #f5e4d0;
+    --tint-sky-bg: #f1f8fd;
+    --tint-sky-border: #d8eaf6;
+
+    --code-bg: #fbfbfb;
+    --code-gutter: #f3f3f3;
+    --code-text: #4a6070;
+    --code-kw: #6b8499;
+    --code-str: #2f9e66;
+    --code-fn: #7059a8;
+    --code-file: #6f54c0;
+    --code-glyph: #7464c8;
+
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.03);
+    --shadow-panel: 0 2px 6px rgba(0, 0, 0, 0.04);
+    --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.04);
+
+    --radius-pill: 10px;
+    --radius-card: 12px;
+    --radius-panel: 14px;
+    --radius-row: 6px;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--bg-page);
+    color: var(--ink-body);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--bg-page);
+    min-height: 100vh;
+  }
+
+  button, input {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-violet);
+    outline-offset: 2px;
+  }
+
+  /* Header */
+  .topbar {
+    width: 100%;
+    height: 60px;
+    padding: 0 50px;
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-page);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--ink-strong);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+
+  .brand-version {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--ink-muted);
+    background: var(--bg-pill);
+    border: 1px solid var(--line-hair);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .pill-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-pill);
+    background: var(--bg-page);
+    box-shadow: var(--shadow-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink-body);
+    transition: background 150ms ease, border-color 150ms ease, transform 120ms ease, color 150ms ease;
+  }
+
+  .pill-btn:hover {
+    border-color: var(--line-ext);
+    background: var(--bg-panel);
+  }
+
+  .pill-btn:active {
+    transform: translateY(1px);
+  }
+
+  .pill-btn.active-violet {
+    background: var(--accent-violet);
+    border-color: var(--accent-violet);
+    color: #ffffff;
+  }
+
+  .pill-btn.active-violet:hover {
+    background: var(--accent-violet-dark);
+    border-color: var(--accent-violet-dark);
+  }
+
+  .pill-btn.active-dark {
+    background: var(--ink-strong);
+    border-color: var(--ink-strong);
+    color: #ffffff;
+  }
+
+  .pill-btn.active-dark:hover {
+    background: #333333;
+  }
+
+  .model-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #34d399 0%, #6366f5 52%, #ec489a 100%);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: -0.1px;
+  }
+
+  /* Main Container */
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* Intro & Key Lesson Header */
+  .explainer-header {
+    padding: 44px 0 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+
+  .explainer-title-group {
+    max-width: 660px;
+  }
+
+  .eyebrow {
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--accent-violet);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .explainer-title {
+    font-size: 36px;
+    line-height: 42px;
+    font-weight: 500;
+    letter-spacing: -0.9px;
+    color: var(--ink-body);
+    margin-bottom: 12px;
+  }
+
+  .explainer-sub {
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--ink-intro);
+  }
+
+  .key-lesson-chip {
+    background: var(--tint-peach-bg);
+    border: 1px solid var(--tint-peach-border);
+    border-radius: var(--radius-card);
+    padding: 14px 18px;
+    max-width: 420px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .key-lesson-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #9a5b13;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .key-lesson-text {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-strong);
+  }
+
+  /* Scenario Picker Bar */
+  .scenario-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 0 24px;
+    flex-wrap: wrap;
+  }
+
+  .scenario-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .scenario-label {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    margin-right: 4px;
+  }
+
+  .scenario-pill {
+    height: 34px;
+    padding: 0 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-pill);
+    background: var(--bg-page);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-body);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 150ms ease;
+  }
+
+  .scenario-pill:hover {
+    border-color: var(--line-ext);
+    background: var(--bg-panel);
+  }
+
+  .scenario-pill.is-active {
+    background: var(--ink-strong);
+    border-color: var(--ink-strong);
+    color: #ffffff;
+  }
+
+  .scenario-pill .ext-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-violet);
+  }
+
+  .scenario-pill.is-active .ext-dot {
+    background: var(--accent-ext-layer);
+  }
+
+  .layer-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .legend-swatch.core {
+    background: var(--bg-page);
+    border: 1px solid var(--line-ext);
+  }
+
+  .legend-swatch.ext {
+    background: var(--accent-ext-bg);
+    border: 1px solid var(--accent-ext-layer);
+  }
+
+  /* Loop at a Glance Strip */
+  .loop-map {
+    background: var(--bg-panel);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-panel);
+    padding: 20px 22px 18px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .loop-map-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .loop-map-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-strong);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .loop-map-hint {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  .loop-nodes {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 6px;
+    position: relative;
+  }
+
+  .loop-node {
+    background: var(--bg-page);
+    border: 1px solid var(--line-hair);
+    border-radius: 8px;
+    padding: 9px 7px 8px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+  }
+
+  .loop-node:hover {
+    border-color: var(--line-ext);
+  }
+
+  .loop-node.is-loop-stage {
+    border-bottom: 2px solid var(--tint-sky-border);
+  }
+
+  .loop-node.has-ext {
+    background: var(--accent-ext-bg);
+    border-color: var(--accent-ext-border);
+  }
+
+  .loop-node.is-selected {
+    border-color: var(--accent-violet);
+    box-shadow: 0 0 0 1px var(--accent-violet);
+    background: var(--bg-page);
+  }
+
+  .loop-node.is-selected.has-ext {
+    background: var(--accent-ext-bg);
+  }
+
+  .loop-node-num {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .loop-node-name {
+    font-size: 11.5px;
+    line-height: 15px;
+    font-weight: 500;
+    color: var(--ink-strong);
+  }
+
+  .loop-ext-pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-violet);
+    display: inline-block;
+  }
+
+  .loop-bracket-row {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+    align-items: center;
+  }
+
+  .loop-bracket {
+    grid-column: 5 / 10;
+    border: 1px dashed var(--accent-tab);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    height: 16px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+  }
+
+  .loop-bracket-label {
+    position: absolute;
+    bottom: -9px;
+    background: var(--bg-panel);
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent-violet);
+    white-space: nowrap;
+  }
+
+  /* Main Workbench Panel */
+  .workbench {
+    display: grid;
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    margin-bottom: 56px;
+  }
+
+  .panel-card {
+    background: var(--bg-page);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* Left Column: Chat + Trace */
+  .left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .run-summary-card {
+    padding: 20px 22px;
+  }
+
+  .run-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+
+  .run-title {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    color: var(--ink-body);
+  }
+
+  .run-meta {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    margin-bottom: 16px;
+  }
+
+  /* Chat Window */
+  .chat-box {
+    background: var(--bg-chat);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .chat-msg {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-msg);
+  }
+
+  .chat-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .chat-avatar.user {
+    background: var(--ink-strong);
+    color: #ffffff;
+  }
+
+  .chat-avatar.pi {
+    background: var(--accent-ext-bg);
+    color: var(--accent-violet);
+    border: 1px solid var(--accent-ext-border);
+    font-family: 'Roboto Mono', monospace;
+  }
+
+  .chat-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tool-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 4px 9px;
+    background: var(--bg-page);
+    border: 1px solid var(--line-hair);
+    border-radius: 6px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-intro);
+  }
+
+  .tool-output-mini {
+    margin-top: 6px;
+    padding: 6px 9px;
+    background: var(--code-bg);
+    border: 1px solid var(--line-hair);
+    border-radius: 6px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11.5px;
+    line-height: 17px;
+    color: var(--code-str);
+  }
+
+  /* Memory Growth Mini Bar */
+  .memory-bar {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-hair);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .memory-bar-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-strong);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .memory-track {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .memory-track-label {
+    width: 44px;
+    font-family: 'Roboto Mono', monospace;
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+
+  .memory-segs {
+    flex: 1;
+    display: flex;
+    gap: 3px;
+    height: 18px;
+  }
+
+  .mem-seg {
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .mem-seg.sys { background: var(--bg-pill); border: 1px solid var(--line-ext); color: var(--ink-intro); }
+  .mem-seg.usr { background: var(--tint-peach-bg); border: 1px solid var(--tint-peach-border); color: #8c5210; }
+  .mem-seg.ast { background: var(--tint-sky-bg); border: 1px solid var(--tint-sky-border); color: #1d5c8c; }
+  .mem-seg.res { background: var(--state-green-chip); border: 1px solid #c3e6d0; color: #1e6b3f; }
+  .mem-seg.ext { background: var(--accent-ext-bg); border: 1px solid var(--accent-ext-layer); color: var(--accent-violet); }
+
+  /* Trace List */
+  .trace-card {
+    padding: 16px;
+  }
+
+  .trace-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 12px;
+  }
+
+  .trace-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  .trace-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .trace-row {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-page);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-row);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+  }
+
+  .trace-row:hover {
+    border-color: var(--line-ext);
+  }
+
+  .trace-row.tint-peach {
+    background: var(--tint-peach-bg);
+    border-color: var(--tint-peach-border);
+  }
+
+  .trace-row.tint-sky {
+    background: var(--tint-sky-bg);
+    border-color: var(--tint-sky-border);
+  }
+
+  .trace-row.has-ext {
+    border-left: 3px solid var(--accent-violet);
+  }
+
+  .trace-row.is-selected {
+    border-color: var(--accent-violet);
+    box-shadow: 0 0 0 1px var(--accent-violet);
+  }
+
+  .stage-chip {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--bg-chat);
+    border: 1px solid var(--line-hair);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--ink-intro);
+  }
+
+  .trace-row.is-selected .stage-chip {
+    background: var(--accent-ext-bg);
+    border-color: var(--accent-ext-border);
+    color: var(--accent-violet);
+  }
+
+  .trace-row-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .trace-row-title {
+    font-size: 13.5px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--ink-body);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .trace-row-num {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .trace-row-cap {
+    font-size: 12px;
+    line-height: 17px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .trace-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-green {
+    background: var(--state-green-chip);
+    color: #216e43;
+  }
+
+  .badge-ext {
+    background: var(--accent-ext-bg);
+    border: 1px solid var(--accent-ext-border);
+    color: var(--accent-violet);
+  }
+
+  .badge-req {
+    background: var(--accent-req);
+    color: #ffffff;
+  }
+
+  /* Right Column: Stage Inspector */
+  .inspector {
+    padding: 26px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .inspector-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line-hair);
+    flex-wrap: wrap;
+  }
+
+  .inspector-kicker {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-violet);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .inspector-title {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 500;
+    letter-spacing: -0.4px;
+    color: var(--ink-strong);
+  }
+
+  .inspector-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .turn-toggle {
+    display: inline-flex;
+    background: var(--bg-pill);
+    border: 1px solid var(--line-hair);
+    border-radius: 8px;
+    padding: 2px;
+  }
+
+  .turn-btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    transition: all 150ms ease;
+  }
+
+  .turn-btn.is-active {
+    background: var(--bg-page);
+    color: var(--ink-strong);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+
+  .nav-round-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--line-btn);
+    background: var(--bg-page);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-body);
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+
+  .nav-round-btn:hover:not(:disabled) {
+    border-color: var(--ink-muted);
+    background: var(--bg-panel);
+  }
+
+  .nav-round-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Predict & Check Box */
+  .predict-box {
+    background: var(--bg-panel);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-card);
+    padding: 16px 18px;
+  }
+
+  .predict-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .predict-tag {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--accent-violet);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .predict-q {
+    font-size: 13.5px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--ink-strong);
+    margin-bottom: 12px;
+  }
+
+  .predict-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .predict-opt {
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line-pill);
+    background: var(--bg-page);
+    font-size: 12.5px;
+    line-height: 18px;
+    color: var(--ink-body);
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+
+  .predict-opt:hover {
+    border-color: var(--accent-tab);
+  }
+
+  .predict-opt.is-correct {
+    background: var(--state-green-chip);
+    border-color: var(--state-green);
+    color: #1a5c35;
+    font-weight: 500;
+  }
+
+  .predict-opt.is-wrong {
+    background: #fef2f2;
+    border-color: #f5c2c2;
+    color: #9b1c1c;
+  }
+
+  .predict-feedback {
+    margin-top: 10px;
+    font-size: 12.5px;
+    line-height: 19px;
+    color: var(--ink-body);
+    padding-top: 10px;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  /* Concept Section */
+  .concept-block {
+    font-size: 13.5px;
+    line-height: 22px;
+    color: var(--ink-strong);
+  }
+
+  .concept-block p + p {
+    margin-top: 10px;
+  }
+
+  .insight-line {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--bg-chat);
+    border-left: 3px solid var(--ink-strong);
+    border-radius: 0 6px 6px 0;
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  /* Extension Layer Callout */
+  .ext-callout {
+    background: var(--accent-ext-bg);
+    border: 1px solid var(--accent-ext-border);
+    border-left: 3px solid var(--accent-violet);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+  }
+
+  .ext-callout-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent-violet);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .ext-callout-body {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--ink-strong);
+  }
+
+  .ext-callout-code {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--accent-ext-border);
+    border-radius: 6px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--accent-violet-dark);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+
+  /* Evidence Tabs + Viewer */
+  .section-subhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .section-subhead h3 {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  .sub-tabs {
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  .sub-tab {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    border: 1px solid transparent;
+    transition: all 150ms ease;
+  }
+
+  .sub-tab:hover {
+    color: var(--ink-body);
+  }
+
+  .sub-tab.is-active {
+    background: var(--bg-tab-active);
+    border-color: var(--line-hair);
+    color: var(--ink-strong);
+  }
+
+  .payload-box {
+    background: var(--code-bg);
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--code-text);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .payload-box .hl-add {
+    display: block;
+    background: var(--state-green-chip-alt);
+    color: #1c643b;
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+
+  .payload-box .hl-ext {
+    display: block;
+    background: var(--accent-ext-bg);
+    color: var(--accent-violet-dark);
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+
+  /* Source Viewer (Juice-1 exact style) */
+  .source-viewer {
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-card);
+    background: var(--code-bg);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+
+  .source-bar {
+    height: 40px;
+    padding: 0 14px;
+    background: var(--bg-page);
+    border-bottom: 1px solid var(--line-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+  }
+
+  .source-file {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--code-file);
+    font-weight: 500;
+  }
+
+  .source-loc {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  .source-lines {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    line-height: 22px;
+    overflow-x: auto;
+  }
+
+  .code-line {
+    display: flex;
+    min-width: max-content;
+  }
+
+  .code-line.is-hl {
+    background: rgba(112, 89, 168, 0.08);
+  }
+
+  .code-num {
+    width: 46px;
+    padding-right: 12px;
+    text-align: right;
+    background: var(--code-gutter);
+    color: var(--ink-faded);
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .code-line.is-hl .code-num {
+    color: var(--accent-violet);
+    font-weight: 500;
+  }
+
+  .code-content {
+    padding: 0 14px;
+    color: var(--code-text);
+    white-space: pre;
+  }
+
+  .tok-kw { color: var(--code-kw); font-weight: 500; }
+  .tok-str { color: var(--code-str); }
+  .tok-fn { color: var(--code-fn); font-weight: 500; }
+  .tok-cmt { color: var(--ink-muted); }
+
+  /* Compare Scenarios Section */
+  .compare-section {
+    padding: 20px 0 64px;
+  }
+
+  .compare-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .compare-title {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    color: var(--ink-body);
+  }
+
+  .compare-sub {
+    font-size: 13.5px;
+    color: var(--ink-muted);
+  }
+
+  .compare-table-wrap {
+    border: 1px solid var(--line-hair);
+    border-radius: var(--radius-panel);
+    overflow-x: auto;
+    background: var(--bg-page);
+    box-shadow: var(--shadow-card);
+  }
+
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .compare-table th, .compare-table td {
+    padding: 13px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--line-hair);
+    vertical-align: top;
+  }
+
+  .compare-table th {
+    background: var(--bg-panel);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .compare-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .compare-table tr.is-active-row {
+    background: var(--accent-ext-bg);
+  }
+
+  .compare-load-btn {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent-violet);
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--accent-ext-border);
+    background: var(--bg-page);
+    white-space: nowrap;
+  }
+
+  .compare-load-btn:hover {
+    background: var(--accent-violet);
+    color: #ffffff;
+    border-color: var(--accent-violet);
+  }
+
+  /* Footer */
+  .footer {
+    border-top: 1px solid var(--line-ext);
+    padding: 22px 0 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer strong {
+    color: var(--ink-strong);
+    font-weight: 500;
+  }
+
+  /* Responsive */
+  @media (max-width: 1120px) {
+    .loop-nodes {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .loop-bracket-row {
+      display: none;
+    }
+    .workbench {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .topbar {
+      padding: 0 16px;
+    }
+    .explainer-title {
+      font-size: 28px;
+      line-height: 34px;
+    }
+    .loop-nodes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .predict-options {
+      grid-template-columns: 1fr;
+    }
+    .inspector {
+      padding: 20px 18px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a href="#top" class="brand" id="top">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="#222222"/>
+      <rect x="6" y="10.25" width="12" height="3.5" rx="1.75" fill="#ffffff"/>
+    </svg>
+    <span>pi harness</span>
+    <span class="brand-version">pi 1.10.0</span>
+  </a>
+  <div class="topbar-right">
+    <button class="pill-btn" id="togglePredictBtn" type="button" aria-pressed="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/>
+      </svg>
+      <span>Predict mode</span>
+    </button>
+    <button class="pill-btn active-violet" id="toggleExtBtn" type="button" aria-pressed="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>
+      </svg>
+      <span>Extension layer</span>
+    </button>
+    <span class="model-badge">claude-sonnet-4</span>
+  </div>
+</header>
+
+<main class="container">
+  <section class="explainer-header">
+    <div class="explainer-title-group">
+      <div class="eyebrow">
+        <span>Interactive Trace Explorer</span>
+        <span>·</span>
+        <span>11 stages · 2 model requests · 1 bash call</span>
+      </div>
+      <h1 class="explainer-title">Follow one prompt through the coding-agent harness</h1>
+      <p class="explainer-sub">
+        Inspect every stage between typing a prompt and receiving an answer in <strong>pi 1.10.0</strong>.
+        Switch scenarios to see how extensions, discovery files, and wire formats layer onto the exact same loop.
+      </p>
+    </div>
+    <aside class="key-lesson-chip" aria-label="Key lesson">
+      <div class="key-lesson-label">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r="0.5" fill="currentColor"/>
+        </svg>
+        Core mental model
+      </div>
+      <p class="key-lesson-text">
+        <strong>The model has no memory.</strong> Every turn, pi rebuilds and resends the entire conversation array. Request 2 is literally Request 1 plus the assistant's tool call and the tool result.
+      </p>
+    </aside>
+  </section>
+
+  <!-- Scenario Picker -->
+  <section class="scenario-bar" aria-label="Scenario picker">
+    <div class="scenario-pills" id="scenarioPills"></div>
+    <div class="layer-legend">
+      <span class="legend-item"><span class="legend-swatch core"></span>Core pi harness</span>
+      <span class="legend-item"><span class="legend-swatch ext"></span>Extension / scenario layer</span>
+    </div>
+  </section>
+
+  <!-- Loop at a Glance -->
+  <section class="loop-map" aria-label="Agent loop overview">
+    <div class="loop-map-top">
+      <div class="loop-map-title">
+        <span>The 11-stage harness loop</span>
+      </div>
+      <div class="loop-map-hint">Click any stage to inspect · Use ← / → keys to step through</div>
+    </div>
+    <div class="loop-nodes" id="loopNodes"></div>
+    <div class="loop-bracket-row" aria-hidden="true">
+      <div class="loop-bracket">
+        <span class="loop-bracket-label">↻ Repeats per turn (Request 1 → bash → Request 2 → done)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workbench -->
+  <section class="workbench" aria-label="Interactive trace workbench">
+    <!-- Left Column: Chat + 11-stage Trace -->
+    <div class="left-col">
+      <div class="panel-card run-summary-card">
+        <div class="run-header">
+          <h2 class="run-title" id="scenarioTitle">Vanilla pi</h2>
+        </div>
+        <div class="run-meta" id="scenarioMeta">2 model requests · 1 bash call · folder: a.txt, b.txt</div>
+
+        <div class="chat-box" id="chatBox"></div>
+
+        <div class="memory-bar" aria-label="Request payload growth">
+          <div class="memory-bar-title">
+            <span>Stateless HTTP: what gets sent</span>
+            <span style="color:var(--ink-muted);font-weight:400;">Resent in full</span>
+          </div>
+          <div class="memory-track">
+            <span class="memory-track-label">Req 1</span>
+            <div class="memory-segs" id="memReq1"></div>
+          </div>
+          <div class="memory-track">
+            <span class="memory-track-label">Req 2</span>
+            <div class="memory-segs" id="memReq2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card trace-card">
+        <div class="trace-card-header">
+          <span class="trace-card-title">Recorded trace (11 stages)</span>
+          <span style="font-size:12px;color:var(--ink-muted);" id="traceHookCount"></span>
+        </div>
+        <div class="trace-list" id="traceList" role="listbox" aria-label="Harness stages"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Stage Inspector -->
+    <article class="panel-card inspector" id="stageInspector" aria-live="polite">
+      <div class="inspector-head">
+        <div>
+          <div class="inspector-kicker" id="inspKicker">STAGE 01 OF 11</div>
+          <h2 class="inspector-title" id="inspTitle">Session starts</h2>
+        </div>
+        <div class="inspector-controls">
+          <div class="turn-toggle" id="turnToggle" style="display:none;" role="group" aria-label="Select turn">
+            <button type="button" class="turn-btn is-active" data-turn="1">Turn 1 (Req 1)</button>
+            <button type="button" class="turn-btn" data-turn="2">Turn 2 (Req 2)</button>
+          </div>
+          <button type="button" class="nav-round-btn" id="prevStageBtn" aria-label="Previous stage" title="Previous stage (←)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="nav-round-btn" id="nextStageBtn" aria-label="Next stage" title="Next stage (→)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Predict & Check -->
+      <div class="predict-box" id="predictBox"></div>
+
+      <!-- Concept -->
+      <div class="concept-block" id="conceptBlock"></div>
+
+      <!-- Extension Layer (only when active scenario modifies this stage) -->
+      <div class="ext-callout" id="extCallout" style="display:none;"></div>
+
+      <!-- Recorded Run Evidence -->
+      <div>
+        <div class="section-subhead">
+          <h3 id="evidenceTitle">What the recorded run actually did</h3>
+          <div class="sub-tabs" id="evidenceTabs">
+            <button type="button" class="sub-tab is-active" data-tab="trace">Recorded data</button>
+            <button type="button" class="sub-tab" data-tab="diff">Req 1 → Req 2 diff</button>
+          </div>
+        </div>
+        <div class="payload-box" id="payloadBox"></div>
+      </div>
+
+      <!-- pi 1.10.0 Source Viewer -->
+      <div>
+        <div class="section-subhead">
+          <h3>pi 1.10.0 source responsible</h3>
+          <span style="font-size:12px;color:var(--ink-muted);" id="sourceHint"></span>
+        </div>
+        <div class="source-viewer">
+          <div class="source-bar">
+            <span class="source-file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7464c8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span id="sourceFile">agent-loop.ts</span>
+            </span>
+            <span class="source-loc" id="sourceLoc">agent-loop.ts:251</span>
+          </div>
+          <div class="source-lines" id="sourceLines"></div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- Compare Scenarios -->
+  <section class="compare-section" aria-label="Compare all five scenarios">
+    <div class="compare-head">
+      <h2 class="compare-title">Compare all 5 scenarios</h2>
+      <span class="compare-sub">Same prompt, same folder (a.txt, b.txt), same 11-stage loop — different layers attached</span>
+    </div>
+    <div class="compare-table-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th>What changes in the harness</th>
+            <th>Stages modified</th>
+            <th>Requests / Tools</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="compareBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div>Built around <strong>pi 1.10.0</strong> · Worked example: <code>"List the files in this directory using bash, then tell me how many there are."</code></div>
+    <div>Folder fixture: <code>a.txt</code>, <code>b.txt</code></div>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const SCENARIOS = [
+    {
+      id: 'vanilla',
+      name: 'Vanilla pi',
+      shortName: 'Vanilla pi',
+      meta: '2 model requests · 1 bash call · no extensions',
+      hasExt: false,
+      summary: 'Baseline harness run with built-in tools only (bash, read, edit, write).',
+      stagesChanged: 'None (baseline)',
+      requests: '2 req · 1 bash',
+      assistantFinal: 'There are 2 files in this directory: a.txt and b.txt.',
+      extHooks: {}
+    },
+    {
+      id: 'ponytail',
+      name: 'ponytail extension',
+      shortName: 'ponytail',
+      meta: '2 model requests · 1 bash call · +ponytail extension',
+      hasExt: true,
+      summary: 'Appends a playful style rule to the system prompt and logs every tool execution.',
+      stagesChanged: '1, 3, 8, 10',
+      requests: '2 req · 1 bash',
+      assistantFinal: 'There are 2 files in this directory: a.txt and b.txt — all braided up neatly! 🎀',
+      extHooks: {
+        1: {
+          title: 'ponytail.ts registered at boot',
+          body: 'pi loads ~/.pi/extensions/ponytail.ts and subscribes its handlers to before_agent_start, tool_call, and agent_end.',
+          code: 'pi.on("before_agent_start", addPonytailVoice);\npi.on("tool_call", logBashCommand);\npi.on("agent_end", appendSignoff);'
+        },
+        3: {
+          title: 'System prompt augmented by ponytail',
+          body: 'The extension appends a persona instruction block to the base system prompt before Turn 1 begins.',
+          code: '+ "\\n[Extension: ponytail] Keep answers concise and end with a cheerful braided sign-off."'
+        },
+        8: {
+          title: 'Tool call intercepted & logged',
+          body: 'Before bash executes ls, ponytail\'s tool_call hook inspects the command and emits an audit line without blocking it.',
+          code: '[ponytail] tool_call bash -> { command: "ls" } (allowed)'
+        },
+        10: {
+          title: 'agent_end hook runs as pi settles',
+          body: 'After the loop exits on Turn 2, ponytail records turn metrics (2 requests, 1 tool call, 412ms).',
+          code: '[ponytail] agent_end -> turns: 2, tools: 1, status: "settled"'
+        }
+      }
+    },
+    {
+      id: 'discovery',
+      name: 'Discovery (AGENTS.md & skills)',
+      shortName: 'Discovery',
+      meta: '2 model requests · 1 bash call · AGENTS.md + SKILL.md loaded',
+      hasExt: true,
+      summary: 'Walks the workspace for AGENTS.md, skill folders, and prompt templates before building the system prompt.',
+      stagesChanged: '1, 2, 3, 5',
+      requests: '2 req · 1 bash',
+      assistantFinal: 'There are 2 files in this directory (`a.txt`, `b.txt`). Checked with `ls -1` per AGENTS.md.',
+      extHooks: {
+        1: {
+          title: 'Workspace discovery scan',
+          body: 'At session start, pi walks upward from cwd to find AGENTS.md, .pi/skills/*/SKILL.md, and .pi/prompts/*.md.',
+          code: 'Found: ./AGENTS.md (312 bytes)\nFound: ./.pi/skills/shell-hygiene/SKILL.md\nFound: ./.pi/prompts/count.md'
+        },
+        2: {
+          title: 'Prompt template check',
+          body: 'pi checks if the incoming message starts with /slash to expand a prompt template. Plain text passes through unchanged.',
+          code: 'expandPromptTemplate(input) -> no leading "/" -> pass through'
+        },
+        3: {
+          title: 'AGENTS.md & skill catalog injected',
+          body: 'The contents of AGENTS.md and the YAML frontmatter descriptions of discovered skills are appended to the system prompt.',
+          code: '+ "## Project Instructions (AGENTS.md)\\nPrefer `ls -1` when listing files."\n+ "## Available Skills\\n- shell-hygiene: Safe read-only bash conventions"'
+        },
+        5: {
+          title: 'Larger system block in every request',
+          body: 'Because AGENTS.md lives in the system prompt, it is resent on both Request 1 and Request 2 (prompt-cached by Anthropic).',
+          code: 'system.length: 1,420 chars (+480 chars from discovery)'
+        }
+      }
+    },
+    {
+      id: 'wire',
+      name: 'Anthropic wire format',
+      shortName: 'Wire format',
+      meta: '2 HTTP POSTs to /v1/messages · SSE stream',
+      hasExt: true,
+      summary: 'Shows the exact JSON over the wire: Anthropic content blocks, tool_use IDs, and SSE delta frames.',
+      stagesChanged: '5, 6, 7, 8',
+      requests: '2 POSTs · 1 tool_result',
+      assistantFinal: 'There are 2 files in this directory: a.txt and b.txt.',
+      extHooks: {
+        5: {
+          title: 'pi Message → Anthropic Messages API',
+          body: 'The provider adapter translates pi\'s internal message objects into Anthropic\'s content-block array format.',
+          code: '{ role: "user", content: [{ type: "text", text: "List the files..." }] }\n// Turn 2 adds: { type: "tool_result", tool_use_id: "toolu_01Xy...", content: "a.txt\\nb.txt" }'
+        },
+        6: {
+          title: 'HTTP POST /v1/messages',
+          body: 'Sent with anthropic-version: 2023-06-01, stream: true, and JSON Schema definitions for bash, read, edit, write.',
+          code: 'POST https://api.anthropic.com/v1/messages\nHeaders: x-api-key: sk-ant-***, content-type: application/json\nBody: { model: "claude-sonnet-4-20250514", max_tokens: 8192, stream: true, ... }'
+        },
+        7: {
+          title: 'SSE frames reassembled into assistant message',
+          body: 'Anthropic streams content_block_start, input_json_delta, and message_delta (stop_reason: "tool_use").',
+          code: 'event: content_block_start -> { type: "tool_use", id: "toolu_01Xy", name: "bash" }\nevent: content_block_delta -> { partial_json: "{\\"command\\":\\"ls\\"}" }\nevent: message_delta -> { stop_reason: "tool_use" }'
+        },
+        8: {
+          title: 'tool_use_id correlation',
+          body: 'The bash output is wrapped in a user-role message carrying the exact tool_use_id ("toolu_01Xy") so Anthropic can pair it.',
+          code: '{ role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_01Xy", content: "a.txt\\nb.txt\\n" }] }'
+        }
+      }
+    },
+    {
+      id: 'author',
+      name: 'Authoring a tiny extension',
+      shortName: 'Tiny extension',
+      meta: '12-line extension · blocks rm, tags bash output',
+      hasExt: true,
+      summary: 'A minimal 12-line TypeScript extension that guards destructive bash calls and annotates tool results.',
+      stagesChanged: '1, 8, 9',
+      requests: '2 req · 1 guarded bash',
+      assistantFinal: 'There are 2 files in this directory: a.txt and b.txt.',
+      extHooks: {
+        1: {
+          title: '12-line extension loaded via -e ./guard.ts',
+          body: 'No build step needed: pi loads TypeScript extensions directly via jiti and passes the ExtensionAPI object.',
+          code: 'export default function (pi: ExtensionAPI) {\n  pi.on("tool_call", async (e) => {\n    if (e.name === "bash" && /rm\\s+-rf/.test(e.input.command)) return { block: true };\n  });\n}'
+        },
+        8: {
+          title: 'Guard passes `ls`, annotates result',
+          body: 'The regex check allows `ls` to run, then a tool_result hook appends "[verified read-only]" to the output.',
+          code: 'guard.ts: "ls" matched safe pattern -> allowed\ntool_result: "a.txt\\nb.txt\\n[verified read-only]"'
+        },
+        9: {
+          title: 'Annotated result enters Turn 2 history',
+          body: 'Because the extension mutated the tool_result before turn_end, the model sees the annotated output on Request 2.',
+          code: 'messages.push({ role: "toolResult", content: "a.txt\\nb.txt\\n[verified read-only]" })'
+        }
+      }
+    }
+  ];
+
+  const STAGES = [
+    {
+      id: 1,
+      short: 'Session starts',
+      title: 'Session starts',
+      caption: 'pi boots up & loads tools',
+      inLoop: false,
+      tint: '',
+      icon: 'home',
+      predict: {
+        q: 'When pi starts a new session, has it contacted the LLM yet?',
+        options: [
+          'Yes — it opens a stateful websocket to Anthropic',
+          'No — it only initializes local state, tools, and extensions'
+        ],
+        correct: 1,
+        explain: 'pi is purely local until a prompt arrives. There is no persistent model session on the server.'
+      },
+      concept: [
+        'pi initializes an <code>AgentSession</code> in memory: it creates an empty <code>messages: []</code> array, registers the built-in tool schemas (<code>bash</code>, <code>read</code>, <code>edit</code>, <code>write</code>), and loads any configured extensions.',
+        'Nothing has been sent over the network. The "session" is just a local TypeScript object holding conversation state.'
+      ],
+      insight: 'A coding agent session lives on your machine, not on the model provider\'s servers.',
+      evidence: {
+        1: 'Session ID: sess_01J9X...\nCWD: /tmp/demo-dir  (files: a.txt, b.txt)\nMessages: []  (0 items)\nBuilt-in tools: [bash, read, edit, write]\nNetwork calls so far: 0'
+      },
+      source: {
+        file: 'agent-session.ts',
+        loc: 'agent-session.ts:68',
+        hint: 'Creates empty message history and emits session_start',
+        lines: [
+          [65, 'export class AgentSession {'],
+          [66, '  private messages: AgentMessage[] = [];'],
+          [67, '  async init() {'],
+          [68, '    await this.extensions.emit("session_start", { cwd: this.cwd });', true],
+          [69, '    this.tools = createBuiltinTools(this.cwd);'],
+          [70, '  }']
+        ]
+      }
+    },
+    {
+      id: 2,
+      short: 'Prompt arrives',
+      title: 'Prompt arrives',
+      caption: 'User message enters harness',
+      inLoop: false,
+      tint: 'tint-peach',
+      icon: 'user',
+      predict: {
+        q: 'What does pi do immediately when you press Enter on your prompt?',
+        options: [
+          'Appends a user message object to the local messages[] array',
+          'Streams the raw text straight to bash'
+        ],
+        correct: 0,
+        explain: 'Your prompt is wrapped into a structured { role: "user", content } object and queued for the agent run.'
+      },
+      concept: [
+        'Your input string — <em>"List the files in this directory using bash, then tell me how many there are."</em> — is captured by the CLI/UI and passed to <code>session.prompt(text)</code>.',
+        'Before the agent loop starts, extensions get a chance to inspect or transform the raw input (for example, expanding <code>/slash</code> prompt templates).'
+      ],
+      insight: 'The prompt is just the first item in a growing array of typed messages.',
+      evidence: {
+        1: 'Input received:\n{\n  role: "user",\n  content: "List the files in this directory using bash, then tell me how many there are.",\n  timestamp: 1742910400120\n}'
+      },
+      source: {
+        file: 'agent-session.ts',
+        loc: 'agent-session.ts:142',
+        hint: 'Wraps user text and notifies input hooks',
+        lines: [
+          [139, 'async prompt(text: string) {'],
+          [140, '  const input = await this.extensions.emit("input", { text });'],
+          [141, '  const userMsg = createUserMessage(input.text);'],
+          [142, '  this.messages.push(userMsg);', true],
+          [143, '  return this.runAgentLoop();'],
+          [144, '}']
+        ]
+      }
+    },
+    {
+      id: 3,
+      short: 'System prompt',
+      title: 'System prompt built',
+      caption: 'Base rules + tool docs',
+      inLoop: false,
+      tint: '',
+      icon: 'doc',
+      predict: {
+        q: 'How does the model know it has a bash tool and what directory it is in?',
+        options: [
+          'It guesses from training data',
+          'pi injects the current working directory, tool rules, and schemas into the system prompt'
+        ],
+        correct: 1,
+        explain: 'The harness explicitly tells the model its environment, date, cwd, and available tools.'
+      },
+      concept: [
+        'pi constructs the system prompt dynamically: base coding-agent instructions, current working directory (<code>/tmp/demo-dir</code>), OS info, and guidance on when to use <code>bash</code> vs file tools.',
+        'Extensions and discovered <code>AGENTS.md</code> / <code>SKILL.md</code> files hook in right here to append project-specific instructions.'
+      ],
+      insight: 'Most of an agent\'s "personality" and discipline comes from this assembled system string.',
+      evidence: {
+        1: 'System prompt (assembled):\n"You are pi, a concise coding agent.\nWorking directory: /tmp/demo-dir\nAvailable tools: bash, read, edit, write.\nUse bash for shell commands; report exact outputs."'
+      },
+      source: {
+        file: 'system-prompt.ts',
+        loc: 'system-prompt.ts:48',
+        hint: 'Assembles base instructions + extension additions',
+        lines: [
+          [45, 'export async function buildSystemPrompt(ctx: PromptContext) {'],
+          [46, '  let prompt = renderBasePrompt(ctx.cwd, ctx.tools);'],
+          [47, '  const extra = await ctx.extensions.emit("before_agent_start", { prompt });'],
+          [48, '  return extra.systemPrompt ?? prompt;', true],
+          [49, '}']
+        ]
+      }
+    },
+    {
+      id: 4,
+      short: 'Agent run begins',
+      title: 'Agent run begins',
+      caption: 'Async generator loop starts',
+      inLoop: false,
+      tint: '',
+      icon: 'sparkle',
+      predict: {
+        q: 'How does pi know in advance how many model calls this prompt will take?',
+        options: [
+          'It doesn\'t — it enters an open-ended while(true) loop until the model stops calling tools',
+          'It parses the prompt and schedules exactly 2 requests'
+        ],
+        correct: 0,
+        explain: 'The harness cannot know how many tool calls a task needs. It loops until the model replies with plain text and no tool calls.'
+      },
+      concept: [
+        '<code>runAgentLoop()</code> is an <code>async function*</code> generator. It enters a <code>while (true)</code> loop where each iteration is one <strong>turn</strong>.',
+        'In our recorded run, this loop will execute <strong>twice</strong>: Turn 1 produces a <code>bash</code> tool call; Turn 2 produces the final count.'
+      ],
+      insight: 'The model doesn\'t know it\'s in a loop. The loop is 100% harness logic.',
+      evidence: {
+        1: 'agent_start emitted\nEntering while (true) loop...\n  turn = 1\n  messages.length = 1 (user prompt)\n  stopCondition = false'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:52',
+        hint: 'The heart of pi: an async generator that loops until done',
+        lines: [
+          [49, 'export async function* agentLoop(ctx: AgentContext) {'],
+          [50, '  yield { type: "agent_start" };'],
+          [51, '  let turn = 0;'],
+          [52, '  while (true) {', true],
+          [53, '    turn++;'],
+          [54, '    yield { type: "turn_start", turn };']
+        ]
+      }
+    },
+    {
+      id: 5,
+      short: 'Context assembly',
+      title: 'Context assembly',
+      caption: 'Full messages[] prepared',
+      inLoop: true,
+      tint: '',
+      icon: 'layers',
+      predict: {
+        q: 'On Turn 2 (after bash runs), what does pi put into the messages array?',
+        options: [
+          'Only the bash output ("a.txt\\nb.txt")',
+          'Everything: original user prompt + assistant tool call + bash tool result'
+        ],
+        correct: 1,
+        explain: 'Because the LLM is stateless, pi must resend the entire conversation history every single turn.'
+      },
+      concept: [
+        'Before every model request, pi builds the exact <code>messages</code> array the provider will receive. On Turn 1, that\'s just 1 message (your prompt).',
+        'On Turn 2, pi resends <strong>3 messages</strong>: your original prompt, the assistant\'s Turn 1 tool call, and the <code>toolResult</code> containing <code>a.txt\\nb.txt</code>.'
+      ],
+      insight: 'Switch between Turn 1 and Turn 2 above to see the context grow from 1 message to 3.',
+      evidence: {
+        1: 'Turn 1 context (1 message):\n[\n  { role: "user", content: "List the files in this directory using bash, then tell me how many there are." }\n]',
+        2: 'Turn 2 context (3 messages — FULL history resent):\n[\n  { role: "user", content: "List the files in this directory using bash, then tell me how many there are." },\n  { role: "assistant", content: [{ type: "toolCall", id: "toolu_01Xy", name: "bash", args: { command: "ls" } }] },\n  { role: "toolResult", toolCallId: "toolu_01Xy", content: "a.txt\\nb.txt\\n" }\n]'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:118',
+        hint: 'Rebuilds the full provider payload from session history',
+        lines: [
+          [115, 'async function assembleContext(ctx: AgentContext) {'],
+          [116, '  const msgs = await ctx.extensions.emit("context", { messages: ctx.messages });'],
+          [117, '  return {'],
+          [118, '    system: ctx.systemPrompt, messages: [...msgs.messages], tools: ctx.tools', true],
+          [119, '  };'],
+          [120, '}']
+        ]
+      }
+    },
+    {
+      id: 6,
+      short: 'Provider request',
+      title: 'Provider request',
+      caption: 'Stateless HTTP POST',
+      inLoop: true,
+      tint: 'tint-sky',
+      icon: 'send',
+      predict: {
+        q: 'In Request 2, how does Anthropic know what the user originally asked?',
+        options: [
+          'Anthropic looks up the session ID in a database',
+          'Because pi literally sent the original user prompt again inside Request 2\'s JSON body'
+        ],
+        correct: 1,
+        explain: 'Every HTTP POST to /v1/messages is completely self-contained. No server-side memory is used.'
+      },
+      concept: [
+        'pi sends an HTTP <code>POST</code> to the model provider with the assembled <code>system</code> prompt, <code>tools</code> JSON schemas, and the full <code>messages</code> array.',
+        'Notice the token count climbs on Request 2 because Request 1\'s entire payload is sent all over again plus the new tool call and output.'
+      ],
+      insight: 'Request 2 = Request 1 + assistant tool_use + tool_result.',
+      evidence: {
+        1: 'HTTP POST /v1/messages  (Request 1 of 2)\n{\n  "model": "claude-sonnet-4-20250514",\n  "system": "You are pi, a concise coding agent...",\n  "tools": [{ "name": "bash", "input_schema": { "command": "string" } }],\n  "messages": [ /* 1 message: user prompt */ ]\n}',
+        2: 'HTTP POST /v1/messages  (Request 2 of 2)\n{\n  "model": "claude-sonnet-4-20250514",\n  "system": "You are pi, a concise coding agent...",\n  "tools": [{ "name": "bash", "input_schema": { "command": "string" } }],\n  "messages": [ /* 3 messages: user + assistant tool_use + tool_result */ ]\n}'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:164',
+        hint: 'Streams the stateless request to the configured provider',
+        lines: [
+          [161, 'const payload = await assembleContext(ctx);'],
+          [162, 'yield { type: "provider_request", turn, messageCount: payload.messages.length };'],
+          [163, 'const stream = ctx.provider.stream({'],
+          [164, '  model: ctx.model, system: payload.system, messages: payload.messages, tools: payload.tools', true],
+          [165, '});']
+        ]
+      }
+    },
+    {
+      id: 7,
+      short: 'Model replies',
+      title: 'Model replies',
+      caption: 'Streams text or tool_use',
+      inLoop: true,
+      tint: '',
+      icon: 'reply',
+      predict: {
+        q: 'In Turn 1, does the model run `ls` itself?',
+        options: [
+          'No — the model only outputs JSON asking pi to run bash("ls")',
+          'Yes — the model executes bash inside the cloud container'
+        ],
+        correct: 0,
+        explain: 'The model can only emit tokens. It emits a structured tool_use block and stops with stop_reason: "tool_use".'
+      },
+      concept: [
+        'On Turn 1, the model streams a brief thought plus a structured <code>tool_use</code> block: <code>bash({ command: "ls" })</code>, then stops with <code>stop_reason: "tool_use"</code>.',
+        'On Turn 2, having seen <code>a.txt</code> and <code>b.txt</code> in the resent history, the model streams the final plain-text answer and stops with <code>stop_reason: "end_turn"</code>.'
+      ],
+      insight: 'Models never execute tools — they only emit JSON requests for the harness to execute.',
+      evidence: {
+        1: 'Turn 1 Model Reply (stop_reason: "tool_use"):\n{\n  role: "assistant",\n  content: [\n    { type: "text", text: "I\'ll list the files in this directory." },\n    { type: "toolCall", id: "toolu_01Xy", name: "bash", args: { command: "ls" } }\n  ]\n}',
+        2: 'Turn 2 Model Reply (stop_reason: "end_turn"):\n{\n  role: "assistant",\n  content: [\n    { type: "text", text: "There are 2 files in this directory: a.txt and b.txt." }\n  ]\n}'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:198',
+        hint: 'Collects streamed chunks into an AssistantMessage and appends to history',
+        lines: [
+          [195, 'const assistantMsg = createAssistantMessage();'],
+          [196, 'for await (const chunk of stream) {'],
+          [197, '  applyChunk(assistantMsg, chunk);'],
+          [198, '  yield { type: "message_update", chunk };', true],
+          [199, '}'],
+          [200, 'ctx.messages.push(assistantMsg);']
+        ]
+      }
+    },
+    {
+      id: 8,
+      short: 'Tools run',
+      title: 'Tools run',
+      caption: 'Harness executes bash("ls")',
+      inLoop: true,
+      tint: '',
+      icon: 'tool',
+      predict: {
+        q: 'Where does the output of `bash("ls")` go after it finishes?',
+        options: [
+          'Straight to the user only — the model never sees it',
+          'Appended to messages[] as a toolResult so the model sees it on the next request'
+        ],
+        correct: 1,
+        explain: 'pi captures stdout/stderr and pushes a toolResult message into messages[] so Request 2 includes it.'
+      },
+      concept: [
+        'On Turn 1, pi sees 1 tool call (<code>bash</code>), runs extension <code>tool_call</code> guards, spawns <code>/bin/sh -c "ls"</code> in <code>/tmp/demo-dir</code>, and captures <code>a.txt\\nb.txt</code>.',
+        'On Turn 2, the model emitted 0 tool calls, so this stage is skipped.'
+      ],
+      insight: 'Tool execution happens on your machine with your permissions; the harness feeds stdout back as text.',
+      evidence: {
+        1: 'Executing tool: bash\n  args: { command: "ls" }\n  cwd:  /tmp/demo-dir\n  exit: 0 (14ms)\n  stdout:\n    a.txt\n    b.txt\n\nAppended to messages[] as toolResult (id: "toolu_01Xy").',
+        2: 'Turn 2: 0 tool calls in assistant reply.\nTool execution skipped.'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:251',
+        hint: 'Executes each requested tool and records its result',
+        lines: [
+          [248, 'for (const call of toolCalls) {'],
+          [249, '  const gate = await ctx.extensions.emit("tool_call", call);'],
+          [250, '  if (gate.block) continue;'],
+          [251, '  const output = await executeTool(call.name, call.args, ctx.cwd);', true],
+          [252, '  ctx.messages.push(createToolResult(call.id, output));'],
+          [253, '}']
+        ]
+      }
+    },
+    {
+      id: 9,
+      short: 'Turn ends',
+      title: 'Turn ends & loop decides',
+      caption: 'Continue or break?',
+      inLoop: true,
+      tint: '',
+      icon: 'loop',
+      predict: {
+        q: 'What condition makes the agent loop continue to Turn 2 instead of stopping?',
+        options: [
+          'The assistant message contained at least one tool call',
+          'The prompt contained the word "then"'
+        ],
+        correct: 0,
+        explain: 'Simple rule: if tools ran this turn, loop back to Stage 5 (Context assembly) so the model can see the results. If no tools ran, break.'
+      },
+      concept: [
+        'At the end of every turn, pi checks one simple condition: <code>if (toolCalls.length === 0) break;</code>.',
+        'After Turn 1, <code>toolCalls.length === 1</code>, so the loop jumps back to <strong>Stage 5 (Context assembly)</strong>. After Turn 2, <code>toolCalls.length === 0</code>, so the loop exits.'
+      ],
+      insight: 'This single `if` statement is what turns a stateless text predictor into an autonomous agent.',
+      evidence: {
+        1: 'Turn 1 decision:\n  toolCalls.length = 1\n  -> CONTINUE loop (jump to Stage 5: Context assembly for Turn 2)',
+        2: 'Turn 2 decision:\n  toolCalls.length = 0\n  stop_reason = "end_turn"\n  -> BREAK out of while(true) loop'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:276',
+        hint: 'Decides whether to loop back for another model request',
+        lines: [
+          [273, 'yield { type: "turn_end", turn, toolCount: toolCalls.length };'],
+          [274, 'if (toolCalls.length === 0) {'],
+          [275, '  break; // Model gave final answer — exit loop'],
+          [276, '}', true],
+          [277, '// Otherwise loop back to assembleContext() with new tool results']
+        ]
+      }
+    },
+    {
+      id: 10,
+      short: 'pi settles',
+      title: 'pi settles',
+      caption: 'agent_end hooks & UI idle',
+      inLoop: false,
+      tint: '',
+      icon: 'sparkle',
+      predict: {
+        q: 'When pi settles and returns control to your cursor, what is stored in memory?',
+        options: [
+          'The full 4-message transcript (user, assistant toolCall, toolResult, final assistant answer)',
+          'Nothing — pi wipes the conversation after every prompt'
+        ],
+        correct: 0,
+        explain: 'pi keeps all 4 messages in session.messages so if you ask a follow-up, it can resend them on Turn 3.'
+      },
+      concept: [
+        'The generator finishes and emits <code>agent_end</code>. Extensions can log metrics, persist the JSONL session file, or update the status bar.',
+        'The UI stops its spinner and renders the prompt cursor, ready for a follow-up.'
+      ],
+      insight: 'Follow-up prompts work the exact same way: pi just keeps appending to the same messages[] array.',
+      evidence: {
+        1: 'agent_end emitted\nTotal turns: 2\nTotal model requests: 2\nTotal tool calls: 1 (bash)\nSession messages stored: 4\nUI state: idle'
+      },
+      source: {
+        file: 'agent-loop.ts',
+        loc: 'agent-loop.ts:289',
+        hint: 'Emits agent_end and returns control to the caller',
+        lines: [
+          [286, '  } // end while (true)'],
+          [287, '  await ctx.extensions.emit("agent_end", { messages: ctx.messages });'],
+          [288, '  yield { type: "agent_end" };'],
+          [289, '}', true]
+        ]
+      }
+    },
+    {
+      id: 11,
+      short: 'Session ends',
+      title: 'Session ends',
+      caption: 'Transcript flushed & exit',
+      inLoop: false,
+      tint: '',
+      icon: 'check',
+      predict: {
+        q: 'If you resume this session tomorrow with `pi --resume`, where does the memory come from?',
+        options: [
+          'pi reloads the local JSONL transcript file and resends it on your next request',
+          'Anthropic restores your session from their cloud'
+        ],
+        correct: 0,
+        explain: 'Resuming a session simply repopulates the local messages[] array from disk.'
+      },
+      concept: [
+        'When you exit pi, it flushes the session log (JSONL) to disk, emits <code>session_shutdown</code> for extensions to clean up resources, and closes.',
+        'Everything the agent "remembers" is just that local JSONL file.'
+      ],
+      insight: 'No magic, no hidden cloud state — just a local log and a loop.',
+      evidence: {
+        1: 'session_shutdown emitted\nTranscript saved: ~/.pi/sessions/2025-03-25_sess_01J9X.jsonl (4 messages)\nProcess exit: 0'
+      },
+      source: {
+        file: 'agent-session.ts',
+        loc: 'agent-session.ts:214',
+        hint: 'Persists transcript and shuts down extensions',
+        lines: [
+          [211, 'async close() {'],
+          [212, '  await this.storage.flush(this.messages);'],
+          [213, '  await this.extensions.emit("session_shutdown");'],
+          [214, '  this.disposed = true;', true],
+          [215, '}']
+        ]
+      }
+    }
+  ];
+
+  // State
+  let activeScenarioId = 'vanilla';
+  let activeStageId = 5; // Start on Context assembly so the learner immediately sees the core lesson
+  let activeTurn = 2;    // Start on Turn 2 so Req 1 vs Req 2 growth is obvious
+  let activeEvidenceTab = 'trace';
+  let predictMode = true;
+  let showExtLayer = true;
+  const predictions = {}; // key: `${stageId}` -> chosen option index
+
+  function getScenario() {
+    return SCENARIOS.find(s => s.id === activeScenarioId) || SCENARIOS[0];
+  }
+
+  function getStage() {
+    return STAGES.find(s => s.id === activeStageId) || STAGES[0];
+  }
+
+  function iconSvg(name) {
+    const attrs = 'width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    switch (name) {
+      case 'home': return `<svg ${attrs}><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>`;
+      case 'user': return `<svg ${attrs}><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>`;
+      case 'doc': return `<svg ${attrs}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
+      case 'sparkle': return `<svg ${attrs}><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg>`;
+      case 'layers': return `<svg ${attrs}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>`;
+      case 'send': return `<svg ${attrs}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+      case 'reply': return `<svg ${attrs}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`;
+      case 'tool': return `<svg ${attrs}><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`;
+      case 'loop': return `<svg ${attrs}><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+      default: return `<svg ${attrs}><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>`;
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlightTs(line) {
+    let s = escapeHtml(line);
+    s = s.replace(/(\/\/.*)$/g, '<span class="tok-cmt">$1</span>');
+    s = s.replace(/(&quot;[^&]*?&quot;|"[^"]*?")/g, '<span class="tok-str">$1</span>');
+    s = s.replace(/\b(export|async|function|class|private|const|let|return|await|for|of|if|while|true|break|continue|yield)\b/g, '<span class="tok-kw">$1</span>');
+    s = s.replace(/\b(emit|executeTool|assembleContext|createUserMessage|createAssistantMessage|createToolResult|renderBasePrompt|applyChunk)\b/g, '<span class="tok-fn">$1</span>');
+    return s;
+  }
+
+  function renderScenarioPills() {
+    const el = document.getElementById('scenarioPills');
+    el.innerHTML = '<span class="scenario-label">Scenario:</span>' + SCENARIOS.map(sc => {
+      const active = sc.id === activeScenarioId ? 'is-active' : '';
+      const dot = sc.hasExt ? '<span class="ext-dot" aria-hidden="true"></span>' : '';
+      return `<button type="button" class="scenario-pill ${active}" data-scenario="${sc.id}">${dot}${sc.shortName}</button>`;
+    }).join('');
+  }
+
+  function renderLoopNodes() {
+    const sc = getScenario();
+    const el = document.getElementById('loopNodes');
+    el.innerHTML = STAGES.map(st => {
+      const hasExt = showExtLayer && Boolean(sc.extHooks[st.id]);
+      const cls = [
+        'loop-node',
+        st.inLoop ? 'is-loop-stage' : '',
+        hasExt ? 'has-ext' : '',
+        st.id === activeStageId ? 'is-selected' : ''
+      ].filter(Boolean).join(' ');
+      return `
+        <button type="button" class="${cls}" data-stage="${st.id}" aria-pressed="${st.id === activeStageId}">
+          <span class="loop-node-num">
+            <span>${String(st.id).padStart(2, '0')}</span>
+            ${hasExt ? '<span class="loop-ext-pip" title="Extension layer active"></span>' : ''}
+          </span>
+          <span class="loop-node-name">${st.short}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderChatAndMemory() {
+    const sc = getScenario();
+    document.getElementById('scenarioTitle').textContent = sc.name;
+    document.getElementById('scenarioMeta').textContent = sc.meta;
+
+    const bashCmd = sc.id === 'discovery' ? 'ls -1' : 'ls';
+    const bashOut = sc.id === 'author' ? 'a.txt\nb.txt\n[verified read-only]' : 'a.txt\nb.txt';
+
+    document.getElementById('chatBox').innerHTML = `
+      <div class="chat-msg">
+        <div class="chat-avatar user" aria-hidden="true">Y</div>
+        <div class="chat-body">List the files in this directory using bash, then tell me how many there are.</div>
+      </div>
+      <div class="chat-msg">
+        <div class="chat-avatar pi" aria-hidden="true">pi</div>
+        <div class="chat-body">
+          <div>I'll list the files in this directory.</div>
+          <div class="tool-chip">bash · <code>${bashCmd}</code></div>
+          <div class="tool-output-mini">${escapeHtml(bashOut).replace(/\n/g, '<br>')}</div>
+          <div style="margin-top:8px;">${escapeHtml(sc.assistantFinal)}</div>
+        </div>
+      </div>
+    `;
+
+    const extSeg = (showExtLayer && sc.hasExt) ? '<div class="mem-seg ext" style="flex:0.8">ext</div>' : '';
+    document.getElementById('memReq1').innerHTML = `
+      <div class="mem-seg sys" style="flex:1.1">system</div>
+      ${extSeg}
+      <div class="mem-seg usr" style="flex:1.4">user</div>
+    `;
+    document.getElementById('memReq2').innerHTML = `
+      <div class="mem-seg sys" style="flex:1.1">system</div>
+      ${extSeg}
+      <div class="mem-seg usr" style="flex:1.4">user</div>
+      <div class="mem-seg ast" style="flex:1.3">tool_use</div>
+      <div class="mem-seg res" style="flex:1.2">tool_res</div>
+    `;
+  }
+
+  function renderTraceList() {
+    const sc = getScenario();
+    const extCount = Object.keys(sc.extHooks).length;
+    document.getElementById('traceHookCount').textContent = extCount > 0 ? `${extCount} stages modified by scenario` : 'Baseline run';
+
+    const el = document.getElementById('traceList');
+    el.innerHTML = STAGES.map(st => {
+      const hasExt = showExtLayer && Boolean(sc.extHooks[st.id]);
+      const cls = [
+        'trace-row',
+        st.tint,
+        hasExt ? 'has-ext' : '',
+        st.id === activeStageId ? 'is-selected' : ''
+      ].filter(Boolean).join(' ');
+
+      let badges = '';
+      if (st.id === 6) badges += '<span class="badge badge-req">2× POST</span>';
+      if (st.id === 8) badges += '<span class="badge badge-green">bash</span>';
+      if (hasExt) badges += '<span class="badge badge-ext">✦ Layer</span>';
+
+      return `
+        <button type="button" class="${cls}" data-stage="${st.id}" role="option" aria-selected="${st.id === activeStageId}">
+          <span class="stage-chip">${iconSvg(st.icon)}</span>
+          <span class="trace-row-text">
+            <span class="trace-row-title">
+              <span class="trace-row-num">${String(st.id).padStart(2, '0')}</span>
+              <span>${st.title}</span>
+            </span>
+            <span class="trace-row-cap">${st.caption}</span>
+          </span>
+          <span class="trace-badges">${badges}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderInspector() {
+    const sc = getScenario();
+    const st = getStage();
+
+    document.getElementById('inspKicker').textContent = `STAGE ${String(st.id).padStart(2, '0')} OF 11${st.inLoop ? ' · INSIDE AGENT LOOP' : ''}`;
+    document.getElementById('inspTitle').textContent = st.title;
+
+    // Turn toggle
+    const turnToggle = document.getElementById('turnToggle');
+    if (st.inLoop) {
+      turnToggle.style.display = 'inline-flex';
+      turnToggle.querySelectorAll('.turn-btn').forEach(btn => {
+        btn.classList.toggle('is-active', Number(btn.dataset.turn) === activeTurn);
+      });
+    } else {
+      turnToggle.style.display = 'none';
+    }
+
+    document.getElementById('prevStageBtn').disabled = st.id === 1;
+    document.getElementById('nextStageBtn').disabled = st.id === STAGES.length;
+
+    // Predict box
+    const predictBox = document.getElementById('predictBox');
+    if (predictMode) {
+      predictBox.style.display = 'block';
+      const chosen = predictions[st.id];
+      const answered = chosen !== undefined;
+      const optsHtml = st.predict.options.map((opt, idx) => {
+        let cls = 'predict-opt';
+        if (answered) {
+          if (idx === st.predict.correct) cls += ' is-correct';
+          else if (idx === chosen) cls += ' is-wrong';
+        }
+        return `<button type="button" class="${cls}" data-opt="${idx}">${opt}</button>`;
+      }).join('');
+      const fb = answered
+        ? `<div class="predict-feedback"><strong>${chosen === st.predict.correct ? 'Correct.' : 'Not quite.'}</strong> ${st.predict.explain}</div>`
+        : '';
+      predictBox.innerHTML = `
+        <div class="predict-head">
+          <span class="predict-tag">Predict before checking</span>
+          <span style="font-size:11.5px;color:var(--ink-muted);">${answered ? 'Checked against trace' : 'Pick an answer'}</span>
+        </div>
+        <div class="predict-q">${st.predict.q}</div>
+        <div class="predict-options">${optsHtml}</div>
+        ${fb}
+      `;
+    } else {
+      predictBox.style.display = 'none';
+    }
+
+    // Concept
+    document.getElementById('conceptBlock').innerHTML =
+      st.concept.map(p => `<p>${p}</p>`).join('') +
+      `<div class="insight-line"><strong>Key insight:</strong> ${st.insight}</div>`;
+
+    // Extension layer callout
+    const extEl = document.getElementById('extCallout');
+    const hook = sc.extHooks[st.id];
+    if (showExtLayer && hook) {
+      extEl.style.display = 'block';
+      extEl.innerHTML = `
+        <div class="ext-callout-title">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>
+          </svg>
+          <span>${sc.name} layer · ${hook.title}</span>
+        </div>
+        <div class="ext-callout-body">${hook.body}</div>
+        <pre class="ext-callout-code">${escapeHtml(hook.code)}</pre>
+      `;
+    } else {
+      extEl.style.display = 'none';
+    }
+
+    // Evidence payload
+    const payloadEl = document.getElementById('payloadBox');
+    document.querySelectorAll('#evidenceTabs .sub-tab').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.tab === activeEvidenceTab);
+    });
+
+    if (activeEvidenceTab === 'diff') {
+      const extLine = (showExtLayer && sc.hasExt)
+        ? `<span class="hl-ext">~ system: base prompt + [${sc.shortName} layer]</span>`
+        : '';
+      payloadEl.innerHTML =
+        `  // Request 1 (Turn 1) -> 1 message\n` +
+        extLine +
+        `  messages[0]: { role: "user", content: "List the files in this directory using bash..." }\n\n` +
+        `  // Request 2 (Turn 2) -> 3 messages (Request 1 resent + 2 new items)\n` +
+        `<span class="hl-add">+ messages[1]: { role: "assistant", toolCall: bash({ command: "${sc.id === 'discovery' ? 'ls -1' : 'ls'}" }) }</span>` +
+        `<span class="hl-add">+ messages[2]: { role: "toolResult", toolCallId: "toolu_01Xy", content: "a.txt\\nb.txt" }</span>`;
+    } else {
+      const turnKey = st.inLoop ? activeTurn : 1;
+      const raw = st.evidence[turnKey] || st.evidence[1];
+      payloadEl.textContent = raw;
+    }
+
+    // Source viewer
+    document.getElementById('sourceFile').textContent = st.source.file;
+    document.getElementById('sourceLoc').textContent = st.source.loc;
+    document.getElementById('sourceHint').textContent = st.source.hint;
+    document.getElementById('sourceLines').innerHTML = st.source.lines.map(([num, code, hl]) => `
+      <div class="code-line ${hl ? 'is-hl' : ''}">
+        <span class="code-num">${num}</span>
+        <span class="code-content">${highlightTs(code)}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderCompareTable() {
+    const tbody = document.getElementById('compareBody');
+    tbody.innerHTML = SCENARIOS.map(sc => {
+      const isActive = sc.id === activeScenarioId;
+      return `
+        <tr class="${isActive ? 'is-active-row' : ''}">
+          <td><strong>${sc.name}</strong></td>
+          <td>${sc.summary}</td>
+          <td><code style="font-family:'Roboto Mono',monospace;font-size:12px;color:var(--accent-violet);">${sc.stagesChanged}</code></td>
+          <td>${sc.requests}</td>
+          <td>
+            <button type="button" class="compare-load-btn" data-load-scenario="${sc.id}">
+              ${isActive ? 'Active' : 'Inspect'}
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderAll() {
+    renderScenarioPills();
+    renderLoopNodes();
+    renderChatAndMemory();
+    renderTraceList();
+    renderInspector();
+    renderCompareTable();
+  }
+
+  // Event delegation
+  document.getElementById('scenarioPills').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-scenario]');
+    if (!btn) return;
+    activeScenarioId = btn.dataset.scenario;
+    renderAll();
+  });
+
+  document.getElementById('loopNodes').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-stage]');
+    if (!btn) return;
+    activeStageId = Number(btn.dataset.stage);
+    renderLoopNodes();
+    renderTraceList();
+    renderInspector();
+  });
+
+  document.getElementById('traceList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-stage]');
+    if (!btn) return;
+    activeStageId = Number(btn.dataset.stage);
+    renderLoopNodes();
+    renderTraceList();
+    renderInspector();
+  });
+
+  document.getElementById('turnToggle').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-turn]');
+    if (!btn) return;
+    activeTurn = Number(btn.dataset.turn);
+    renderInspector();
+  });
+
+  document.getElementById('prevStageBtn').addEventListener('click', () => {
+    if (activeStageId > 1) {
+      activeStageId--;
+      renderLoopNodes();
+      renderTraceList();
+      renderInspector();
+    }
+  });
+
+  document.getElementById('nextStageBtn').addEventListener('click', () => {
+    if (activeStageId < STAGES.length) {
+      activeStageId++;
+      renderLoopNodes();
+      renderTraceList();
+      renderInspector();
+    }
+  });
+
+  document.getElementById('predictBox').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-opt]');
+    if (!btn) return;
+    predictions[activeStageId] = Number(btn.dataset.opt);
+    renderInspector();
+  });
+
+  document.getElementById('evidenceTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]');
+    if (!btn) return;
+    activeEvidenceTab = btn.dataset.tab;
+    renderInspector();
+  });
+
+  document.getElementById('togglePredictBtn').addEventListener('click', (e) => {
+    predictMode = !predictMode;
+    const btn = e.currentTarget;
+    btn.setAttribute('aria-pressed', String(predictMode));
+    btn.classList.toggle('active-dark', predictMode);
+    renderInspector();
+  });
+
+  document.getElementById('toggleExtBtn').addEventListener('click', (e) => {
+    showExtLayer = !showExtLayer;
+    const btn = e.currentTarget;
+    btn.setAttribute('aria-pressed', String(showExtLayer));
+    btn.classList.toggle('active-violet', showExtLayer);
+    renderAll();
+  });
+
+  document.getElementById('compareBody').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-load-scenario]');
+    if (!btn) return;
+    activeScenarioId = btn.dataset.loadScenario;
+    renderAll();
+    document.querySelector('.loop-map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight' && activeStageId < STAGES.length) {
+      activeStageId++;
+      renderLoopNodes();
+      renderTraceList();
+      renderInspector();
+    } else if (e.key === 'ArrowLeft' && activeStageId > 1) {
+      activeStageId--;
+      renderLoopNodes();
+      renderTraceList();
+      renderInspector();
+    }
+  });
+
+  // Initial state
+  document.getElementById('togglePredictBtn').classList.add('active-dark');
+  renderAll();
+})();
+</script>
+</body>
+</html>

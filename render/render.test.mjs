@@ -158,14 +158,17 @@ test("a pi version mismatch shows a banner, matching or missing versions do not"
   assert.equal(explorer.match(/version-warning/g).length, 1);
 });
 
-test("scenario manifest lists real traces and builds an explorer with tabs and panels", () => {
+test("scenario manifest lists real traces and builds a master-detail explorer with a scenario dropdown", () => {
   const manifest = JSON.parse(readFileSync(root("labs/scenarios.json"), "utf8"));
   assert.ok(manifest.length >= 2);
   for (const s of manifest) assert.ok(existsSync(root(`labs/${s.trace}`)), s.trace);
   const { html, gaps } = renderExplorer(manifest.map((s) => ({ ...s, records: load(`labs/${s.trace}`) })));
-  assert.equal(html.match(/class="scenario-tab/g).length, manifest.length);
+  assert.equal((html.match(/<option value=/g) ?? []).length, manifest.length);
+  assert.equal(html.match(/class="scenario-select"/g).length, 1);
   assert.equal(html.match(/<article class="scenario"/g).length, manifest.length);
-  assert.ok(html.includes('history.replaceState'));
+  assert.equal(html.match(/class="timeline-nav"/g).length, manifest.length);
+  assert.equal(html.match(/class="inspector-card"/g).length, manifest.length);
+  assert.ok(html.includes("history.replaceState"));
   assert.equal(gaps.filter((g) => Object.keys(g.gaps.unmapped).length).length, 0);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, "duplicate element ids across scenarios");

@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>pi 1.10.0 — A coding agent, explained</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400&family=Roboto:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #1b1b1b;
+      --bg-console: #1b1b1c;
+      --bg-titlebar: #101011;
+      --bg-instruction: #151515;
+      --bg-tab-active: #2a2a2b;
+      --bg-timeline: #1d1d1e;
+      --bg-footer: #f4f3ef;
+      --bg-pill: #211f22;
+
+      --ink-heading: #ededed;
+      --ink-primary: #eeeeee;
+      --ink-link: #dddddd;
+      --ink-muted-light: #aaaaaa;
+      --ink-muted: #888888;
+      --ink-footer-heading: #777777;
+      --ink-footer-underline: #555555;
+
+      --rule: #333333;
+      --rule-timeline: #303031;
+      --rule-instruction: #292929;
+      --rule-row: #242424;
+
+      --ext-purple: #9871d9;
+      --ext-purple-bg: rgba(152, 113, 217, 0.09);
+      --ext-purple-border: rgba(152, 113, 217, 0.42);
+
+      --dot-0: #78b8c8;
+      --dot-1: #e0c348;
+      --dot-2: #d9616b;
+      --dot-3: #9871d9;
+      --dot-4: #5fb371;
+      --dot-5: #c9ad3a;
+      --dot-6: #d26068;
+      --dot-7: #56b579;
+      --dot-8: #78bad0;
+      --dot-9: #d9636b;
+      --dot-10: #9b74da;
+      --dot-11: #7bbbc9;
+
+      --font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* Header */
+    .site-header {
+      height: 44px;
+      background: var(--bg-page);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .site-title {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--ink-heading);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-shrink: 0;
+    }
+
+    .site-nav a {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 44px;
+      height: 44px;
+      color: var(--ink-link);
+      transition: color 150ms ease;
+    }
+
+    .site-nav a:hover,
+    .site-nav a:focus-visible {
+      color: var(--ink-primary);
+      outline: none;
+    }
+
+    /* Hero */
+    .hero {
+      min-height: 657px;
+      background: linear-gradient(180deg, #1b1b1b 0%, #242126 40%, #494046 78%, #847a7e 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 64px 20px 80px;
+    }
+
+    .hero-mark {
+      width: 132px;
+      height: 150px;
+      margin-bottom: 40px;
+      overflow: visible;
+    }
+
+    .hero-mark .loop-path {
+      fill: none;
+      stroke: #929292;
+      stroke-width: 1.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      animation: drawLoop 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .hero-mark .loop-inner { animation-delay: 0ms; }
+    .hero-mark .loop-mid   { animation-delay: 180ms; }
+    .hero-mark .loop-outer { animation-delay: 340ms; }
+
+    .hero-mark .loop-arrow {
+      fill: none;
+      stroke: #777777;
+      stroke-width: 1.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      animation: fadeIn 200ms ease forwards;
+    }
+
+    .hero-mark .arrow-inner { animation-delay: 460ms; }
+    .hero-mark .arrow-mid   { animation-delay: 680ms; }
+    .hero-mark .arrow-outer { animation-delay: 860ms; }
+
+    .hero-headline-wrap {
+      overflow: hidden;
+      padding-bottom: 4px;
+    }
+
+    .hero-headline {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 48px;
+      line-height: 54px;
+      font-weight: 300;
+      letter-spacing: -1.5px;
+      color: var(--ink-heading);
+      transform: translateY(100%);
+      opacity: 0;
+      animation: uncoverUp 600ms cubic-bezier(0.22, 1, 0.36, 1) 250ms forwards;
+    }
+
+    .hero-lead {
+      margin: 22px 0 0;
+      max-width: 440px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 21px;
+      font-weight: 300;
+      color: var(--ink-primary);
+      opacity: 0;
+      animation: fadeIn 400ms ease 650ms forwards;
+    }
+
+    .hero-key-lesson {
+      margin: 26px 0 0;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(27, 27, 27, 0.45);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-heading);
+      opacity: 0;
+      animation: fadeIn 400ms ease 820ms forwards;
+    }
+
+    @keyframes drawLoop {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes uncoverUp {
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    /* Main container */
+    .console-section {
+      padding: 0 28px;
+      margin-top: -1px;
+    }
+
+    .console {
+      max-width: 1158px;
+      margin: 0 auto;
+      background: var(--bg-console);
+      border: 1px solid var(--rule);
+    }
+
+    .console-titlebar {
+      min-height: 44px;
+      background: var(--bg-titlebar);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--rule-instruction);
+    }
+
+    .console-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 28px;
+      line-height: 32px;
+      font-weight: 400;
+      color: var(--ink-heading);
+    }
+
+    .console-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meta-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-muted);
+      padding: 3px 8px;
+      border: 1px solid var(--rule);
+      background: var(--bg-instruction);
+    }
+
+    .meta-pill.ext-badge {
+      color: #c9b2f0;
+      border-color: var(--ext-purple-border);
+      background: var(--ext-purple-bg);
+    }
+
+    .console-action-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-link);
+      padding: 4px 10px;
+      border: 1px solid var(--rule);
+      background: var(--bg-console);
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .console-action-btn:hover {
+      background: var(--bg-tab-active);
+      color: var(--ink-primary);
+      border-color: #555555;
+    }
+
+    /* Tab bar */
+    .console-tabs {
+      padding: 9px;
+      background: var(--bg-console);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--rule-instruction);
+    }
+
+    .tab-btn {
+      height: 32px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink-primary);
+      background: var(--bg-tab-active);
+    }
+
+    .tab-btn.is-active {
+      color: var(--ink-primary);
+      background: var(--bg-tab-active);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .tab-ext-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ext-purple);
+      display: inline-block;
+    }
+
+    /* Instruction bar */
+    .instruction-bar {
+      min-height: 46px;
+      background: var(--bg-instruction);
+      border-bottom: 1px solid var(--rule-instruction);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 17px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .instruction-text strong {
+      font-weight: 400;
+      color: var(--ink-primary);
+      margin-right: 6px;
+    }
+
+    .workspace-note {
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .workspace-note code {
+      color: var(--ink-muted-light);
+    }
+
+    /* Console body */
+    .console-body {
+      display: grid;
+      grid-template-columns: 22% 78%;
+      min-height: 916px;
+    }
+
+    /* Left Timeline */
+    .timeline {
+      background: var(--bg-timeline);
+      border-right: 1px solid var(--rule-timeline);
+      padding: 14px 12px;
+    }
+
+    .timeline-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .timeline-item {
+      margin: 0;
+    }
+
+    .timeline-btn {
+      width: 100%;
+      min-height: 31px;
+      padding: 5px 4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-muted-light);
+      transition: color 150ms ease;
+    }
+
+    .timeline-btn:hover,
+    .timeline-btn.is-active {
+      color: var(--ink-primary);
+    }
+
+    .stage-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transform: scale(1);
+      transition: transform 150ms ease;
+    }
+
+    .timeline-btn:hover .stage-dot,
+    .timeline-btn.is-active .stage-dot {
+      transform: scale(1.25);
+    }
+
+    .timeline-legend {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule-timeline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 17px;
+      color: var(--ink-muted);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Right Stage Cards */
+    .stage-cards {
+      background: var(--bg-console);
+    }
+
+    .stage-card {
+      position: relative;
+      padding: 14px;
+      min-height: 76px;
+      border-top: 1px solid var(--rule);
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .stage-card:first-child {
+      border-top: none;
+    }
+
+    .stage-card.is-highlighted {
+      border-top-color: #777777;
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .stage-card.has-ext {
+      box-shadow: inset 3px 0 0 var(--ext-purple);
+    }
+
+    .stage-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stage-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stage-card-title {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 400;
+      color: var(--ink-heading);
+    }
+
+    .source-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-muted);
+      padding: 1px 6px;
+      border: 1px solid var(--rule);
+      background: var(--bg-instruction);
+    }
+
+    .ext-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 15px;
+      color: #c9b2f0;
+      padding: 1px 6px;
+      border: 1px solid var(--ext-purple-border);
+      background: var(--ext-purple-bg);
+    }
+
+    .stage-card-desc {
+      margin: 6px 0 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-muted);
+      max-width: 760px;
+    }
+
+    .stage-card-footer {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .predict-prompt {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-muted-light);
+    }
+
+    .reveal-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-primary);
+      padding: 4px 10px;
+      border: 1px solid var(--rule);
+      background: var(--bg-instruction);
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+
+    .reveal-btn:hover {
+      background: var(--bg-tab-active);
+      border-color: #666666;
+    }
+
+    .reveal-btn[aria-expanded="true"] {
+      background: var(--bg-tab-active);
+      border-color: #555555;
+      color: var(--ink-muted-light);
+    }
+
+    .stage-timestamp {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-muted);
+      margin-left: auto;
+    }
+
+    /* Expanded trace drawer */
+    .trace-drawer {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule-instruction);
+      display: none;
+    }
+
+    .stage-card.is-open .trace-drawer {
+      display: block;
+    }
+
+    .trace-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .trace-panel {
+      background: var(--bg-instruction);
+      border: 1px solid var(--rule-instruction);
+      padding: 10px 12px;
+    }
+
+    .trace-panel.is-ext {
+      background: var(--ext-purple-bg);
+      border-color: var(--ext-purple-border);
+    }
+
+    .trace-panel-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 14px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .trace-panel.is-ext .trace-panel-label {
+      color: #c9b2f0;
+    }
+
+    .trace-code {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 17px;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
+    .trace-code .dim { color: var(--ink-muted); }
+    .trace-code .acc { color: #78b8c8; }
+    .trace-code .ok  { color: #5fb371; }
+    .trace-code .wrn { color: #e0c348; }
+    .trace-code .ext { color: #c9b2f0; }
+
+    .turn-tabs {
+      display: inline-flex;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .turn-tab {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border: 1px solid var(--rule);
+      color: var(--ink-muted);
+      background: var(--bg-console);
+    }
+
+    .turn-tab.is-active {
+      color: var(--ink-primary);
+      background: var(--bg-tab-active);
+      border-color: #555555;
+    }
+
+    .diff-banner {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: rgba(95, 179, 113, 0.08);
+      border: 1px solid rgba(95, 179, 113, 0.3);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 16px;
+      color: #bfe4c7;
+    }
+
+    /* How to use */
+    .howto-section {
+      padding: 96px 28px 145px;
+    }
+
+    .howto-inner {
+      max-width: 1158px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .howto-heading {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 28px;
+      line-height: 32px;
+      font-weight: 400;
+      color: var(--ink-heading);
+    }
+
+    .howto-copy {
+      margin: 20px 0 0;
+      max-width: 470px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 21px;
+      font-weight: 300;
+      color: var(--ink-primary);
+    }
+
+    .howto-copy p {
+      margin: 0 0 8px;
+    }
+
+    /* Loop stage */
+    .loop-stage {
+      height: 795px;
+      width: 100%;
+      background: linear-gradient(180deg, #1b1b1b 0%, #252226 35%, #4b4148 70%, #877c80 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .loop-pill {
+      display: inline-flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 65px 170px;
+      border-radius: 170px;
+      background: var(--bg-pill);
+      border: 1px solid #777777;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 100px;
+      line-height: 1;
+      font-weight: 300;
+      letter-spacing: -4px;
+      transition: border-color 200ms ease, transform 120ms ease;
+    }
+
+    .loop-pill:hover {
+      border-color: var(--ink-primary);
+    }
+
+    .loop-pill:active {
+      transform: scale(0.98);
+    }
+
+    .loop-pill sup {
+      font-size: 20px;
+      letter-spacing: 0;
+      line-height: 1;
+      margin-left: 6px;
+      transform: translateY(-6px);
+      display: inline-block;
+      color: var(--ink-muted-light);
+    }
+
+    /* Scenario table */
+    .scenarios-section {
+      padding: 145px 16px 120px;
+      max-width: 1190px;
+      margin: 0 auto;
+    }
+
+    .scenario-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .scenario-table th {
+      text-align: left;
+      font-weight: 400;
+      color: var(--ink-primary);
+      padding: 0 8px 15px;
+      border-bottom: 1px solid var(--rule-row);
+    }
+
+    .scenario-table td {
+      padding: 17px 8px;
+      border-bottom: 1px solid var(--rule-row);
+      color: var(--ink-muted);
+    }
+
+    .scenario-table tbody tr {
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .scenario-table tbody tr:hover {
+      background-color: var(--bg-timeline);
+    }
+
+    .scenario-table tbody tr.is-active td:first-child {
+      color: #ffffff;
+    }
+
+    .scenario-table td:first-child {
+      color: var(--ink-primary);
+    }
+
+    .col-scenario { width: 32%; }
+    .col-point    { width: 34%; }
+    .col-requests { width: 19%; }
+    .col-tools    { width: 15%; }
+
+    /* Footer */
+    .site-footer {
+      width: 100%;
+      background: var(--bg-footer);
+      padding: 160px 24px 110px;
+      color: var(--ink-muted-light);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 19px;
+    }
+
+    .footer-inner {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    .footer-block {
+      margin-bottom: 32px;
+    }
+
+    .footer-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink-footer-heading);
+      font-size: 12px;
+      font-weight: 400;
+      margin-bottom: 18px;
+    }
+
+    .footer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .footer-text {
+      margin: 0;
+      max-width: 460px;
+      color: #666666;
+    }
+
+    .footer-credit {
+      margin-top: 90px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #666666;
+    }
+
+    .footer-credit strong {
+      font-weight: 400;
+      color: var(--ink-footer-heading);
+    }
+
+    /* Scroll reveal */
+    .reveal-stage {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 250ms ease, transform 250ms ease;
+    }
+
+    .reveal-stage.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .loop-pill {
+        padding: 52px 110px;
+        font-size: 76px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .site-header {
+        height: auto;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px 14px;
+        gap: 4px;
+      }
+
+      .site-title {
+        font-size: 12px;
+        white-space: normal;
+      }
+
+      .site-nav {
+        gap: 16px;
+      }
+
+      .site-nav a {
+        font-size: 10px;
+        height: 28px;
+        line-height: 28px;
+      }
+
+      .hero {
+        min-height: 540px;
+        padding: 40px 16px 56px;
+      }
+
+      .hero-mark {
+        height: 110px;
+        width: 97px;
+        margin-bottom: 28px;
+      }
+
+      .hero-headline {
+        font-size: 36px;
+        line-height: 42px;
+        letter-spacing: -1px;
+      }
+
+      .console-section {
+        padding: 0 10px;
+      }
+
+      .console-title {
+        font-size: 22px;
+        line-height: 26px;
+      }
+
+      .tab-btn {
+        font-size: 10px;
+        padding: 6px 9px;
+        height: auto;
+      }
+
+      .instruction-bar {
+        font-size: 11px;
+        padding: 10px 12px;
+      }
+
+      .console-body {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+
+      .timeline {
+        border-right: none;
+        border-bottom: 1px solid var(--rule-timeline);
+        padding: 10px;
+        overflow-x: auto;
+      }
+
+      .timeline-list {
+        display: flex;
+        gap: 8px;
+      }
+
+      .timeline-btn {
+        font-size: 12px;
+        white-space: nowrap;
+        padding: 4px 8px;
+        border: 1px solid var(--rule);
+      }
+
+      .timeline-legend {
+        display: none;
+      }
+
+      .trace-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .loop-stage {
+        height: 450px;
+      }
+
+      .loop-pill {
+        padding: 36px 48px;
+        font-size: 48px;
+        letter-spacing: -2px;
+      }
+
+      .loop-pill sup {
+        font-size: 14px;
+      }
+
+      .scenarios-section {
+        padding: 80px 12px;
+      }
+
+      .scenario-table {
+        font-size: 9px;
+      }
+
+      .site-footer {
+        padding: 80px 20px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease !important;
+      }
+
+      .hero-mark .loop-path {
+        stroke-dashoffset: 0;
+      }
+
+      .hero-mark .loop-arrow,
+      .hero-headline,
+      .hero-lead,
+      .hero-key-lesson,
+      .reveal-stage {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="site-title">pi 1.10.0 — coding-agent harness trace</div>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#console">Learn how it works</a>
+      <a href="#scenarios">Read the traces</a>
+      <a href="#howto">View source</a>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero" aria-labelledby="hero-title">
+    <svg class="hero-mark" viewBox="0 0 132 150" role="img" aria-label="Three nested looping paths returning to a shared baseline, illustrating the pi agent loop">
+      <!-- Shared baseline -->
+      <line x1="6" y1="144" x2="126" y2="144" stroke="#929292" stroke-width="1.3" stroke-linecap="round" />
+      <!-- Inner U-turn (76w x 85h, arrow pointing right) -->
+      <path class="loop-path loop-inner" d="M 28 144 L 28 96 A 38 38 0 0 1 104 96 L 104 144" />
+      <polyline class="loop-arrow arrow-inner" points="62,53 69,58 62,63" />
+      <!-- Middle loop (100w x 108h, arrow pointing left) -->
+      <path class="loop-path loop-mid" d="M 116 144 L 116 86 A 50 50 0 0 0 16 86 L 16 144" />
+      <polyline class="loop-arrow arrow-mid" points="70,31 63,36 70,41" />
+      <!-- Outer arc (132w x 145h, arrow pointing left) -->
+      <path class="loop-path loop-outer" d="M 126 144 L 126 66 A 60 60 0 0 0 6 66 L 6 144" />
+      <polyline class="loop-arrow arrow-outer" points="70,1 63,6 70,11" />
+    </svg>
+
+    <div class="hero-headline-wrap">
+      <h1 class="hero-headline" id="hero-title">A coding agent, explained</h1>
+    </div>
+
+    <p class="hero-lead">
+      pi is an interactive coding agent that runs entirely on your machine.<br />
+      You talk to it, it talks to a language model, the model asks for tools, pi runs them, and the answers go back.
+    </p>
+
+    <div class="hero-key-lesson">
+      Core invariant: the model has no memory — pi rebuilds &amp; resends the entire conversation every turn.
+    </div>
+  </section>
+
+  <!-- Trace Console -->
+  <section class="console-section" id="console" aria-label="Interactive harness trace console">
+    <div class="console">
+      <div class="console-titlebar">
+        <h2 class="console-title" id="console-scenario-title">vanilla pi</h2>
+        <div class="console-meta">
+          <span class="meta-pill" id="meta-requests">2 model requests</span>
+          <span class="meta-pill" id="meta-tools">1 tool call</span>
+          <span class="meta-pill ext-badge" id="meta-ext" hidden>extension layer active</span>
+          <button type="button" class="console-action-btn" id="toggle-all-btn">Reveal all traces</button>
+        </div>
+      </div>
+
+      <div class="console-tabs" role="tablist" aria-label="Recorded scenarios">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-scenario="vanilla">vanilla pi</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-scenario="ponytail">
+          <span class="tab-ext-dot" aria-hidden="true"></span>ponytail
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-scenario="discovery">
+          <span class="tab-ext-dot" aria-hidden="true"></span>discovery
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-scenario="anthropic">anthropic wire</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-scenario="tiny">
+          <span class="tab-ext-dot" aria-hidden="true"></span>tiny extension
+        </button>
+      </div>
+
+      <div class="instruction-bar">
+        <div class="instruction-text">
+          <strong>Instruction:</strong>
+          <span id="scenario-instruction">List the files in this directory using bash, then tell me how many there are.</span>
+        </div>
+        <div class="workspace-note">
+          cwd: <code>./demo/</code> (<code>a.txt</code>, <code>b.txt</code>)
+        </div>
+      </div>
+
+      <div class="console-body">
+        <!-- Left Timeline -->
+        <aside class="timeline" aria-label="Harness stages">
+          <ul class="timeline-list" id="timeline-list"></ul>
+          <div class="timeline-legend">
+            <div>Layers</div>
+            <div class="legend-row">
+              <span class="stage-dot" style="background: #78b8c8;"></span>
+              <span>pi 1.10.0 core harness</span>
+            </div>
+            <div class="legend-row">
+              <span class="stage-dot" style="background: #9871d9;"></span>
+              <span>extension / discovery layer</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Stage Cards -->
+        <div class="stage-cards" id="stage-cards" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to use -->
+  <section class="howto-section" id="howto" aria-labelledby="howto-heading">
+    <div class="howto-inner">
+      <h2 class="howto-heading" id="howto-heading">How to use</h2>
+      <div class="howto-copy">
+        <p>Each stage starts with what you can predict from the conversation so far.</p>
+        <p>When you're ready, reveal the trace to see what pi actually did.</p>
+        <p>Every stage shows the source line responsible, so the explanation and the implementation stay side by side.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Giant Loop Pill Stage -->
+  <section class="loop-stage" aria-label="The pi loop">
+    <a href="#console" class="loop-pill" title="Return to the trace console">
+      pi loop<sup>1</sup>
+    </a>
+  </section>
+
+  <!-- Scenario Comparison Table -->
+  <section class="scenarios-section" id="scenarios" aria-label="Scenario comparison">
+    <table class="scenario-table">
+      <thead>
+        <tr>
+          <th class="col-scenario">Scenario</th>
+          <th class="col-point">The point</th>
+          <th class="col-requests">Model requests</th>
+          <th class="col-tools">Tool calls</th>
+        </tr>
+      </thead>
+      <tbody id="scenario-table-body">
+        <tr data-scenario="vanilla" class="is-active">
+          <td>vanilla pi</td>
+          <td>The whole loop in one prompt</td>
+          <td>2</td>
+          <td>1</td>
+        </tr>
+        <tr data-scenario="ponytail">
+          <td>ponytail</td>
+          <td>A prompt-style extension, before the first request</td>
+          <td>2</td>
+          <td>1</td>
+        </tr>
+        <tr data-scenario="discovery">
+          <td>discovery</td>
+          <td>AGENTS.md, skills, and prompt templates joining the context</td>
+          <td>2</td>
+          <td>1</td>
+        </tr>
+        <tr data-scenario="anthropic">
+          <td>anthropic wire</td>
+          <td>The same loop observed at the provider boundary</td>
+          <td>2</td>
+          <td>1</td>
+        </tr>
+        <tr data-scenario="tiny">
+          <td>tiny extension</td>
+          <td>Authoring a 30-line extension that adds a /note command</td>
+          <td>3</td>
+          <td>0</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Warm Paper Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-block">
+        <div class="footer-heading">
+          <span class="footer-dot" style="background: #78b8c8;"></span>
+          <span>pi</span>
+        </div>
+        <p class="footer-text">
+          An interactive page that teaches how a minimal coding-agent harness works. Each scenario follows one prompt from the terminal into the system prompt, the model request, the tool call, and back.
+        </p>
+      </div>
+
+      <div class="footer-block">
+        <div class="footer-heading">
+          <span class="footer-dot" style="background: #d9636b;"></span>
+          <span>coding-agent</span>
+        </div>
+        <p class="footer-text">
+          Every stage shows the harness code responsible, so the explanation and the implementation stay side by side.
+        </p>
+      </div>
+
+      <div class="footer-credit">
+        <span class="footer-dot" style="background: #9b74da;"></span>
+        <strong>pi 1.10.0</strong>
+        <span>&middot; Traced with CodeBuffer</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const STAGES_META = [
+        { id: 'session-starts',   label: 'session starts',        dot: '#78b8c8', title: 'pi starts up' },
+        { id: 'prompt-received',  label: 'prompt received',       dot: '#e0c348', title: 'You type the prompt' },
+        { id: 'system-prompt',    label: 'system prompt built',   dot: '#d9616b', title: 'pi builds the system prompt' },
+        { id: 'agent-run',        label: 'agent run begins',      dot: '#9871d9', title: 'The agent run begins' },
+        { id: 'context-assembled',label: 'context assembled',     dot: '#5fb371', title: 'pi assembles the context' },
+        { id: 'provider-request', label: 'provider request sent', dot: '#c9ad3a', title: 'pi sends the request' },
+        { id: 'model-reply',      label: 'model reply received',  dot: '#d26068', title: 'The model replies' },
+        { id: 'tool-executed',    label: 'tool executed',         dot: '#56b579', title: 'pi runs the tool' },
+        { id: 'turn-ends',        label: 'turn ends',             dot: '#78bad0', title: 'The turn ends' },
+        { id: 'loop-decides',     label: 'loop decides',          dot: '#d9636b', title: 'The loop decides' },
+        { id: 'pi-settles',       label: 'pi settles',            dot: '#9b74da', title: 'pi settles' },
+        { id: 'session-ends',     label: 'session ends',          dot: '#7bbbc9', title: 'The session ends' }
+      ];
+
+      function buildBaseStages(overrides) {
+        const base = [
+          {
+            desc: 'pi reads its settings, loads skills, and prepares the session.',
+            time: '',
+            source: 'session.ts:48',
+            predict: 'Predict: What state exists before you type anything?',
+            trace: `Session initialized (id: ses_01J9X)\ncwd: /Users/dev/demo  [a.txt, b.txt]\ntools registered: [bash, read, edit, write]\nmessages: []  (0 tokens)`
+          },
+          {
+            desc: 'List the files in this directory using bash, then tell me how many there are.',
+            time: '',
+            source: 'cli.ts:112',
+            predict: 'Predict: How does your raw string enter the session history?',
+            trace: `messages.push({\n  role: "user",\n  content: "List the files in this directory using bash, then tell me how many there are."\n})`
+          },
+          {
+            desc: 'A base prompt, the live working directory, and the available tool schemas.',
+            time: '0.00s',
+            source: 'system-prompt.ts:34',
+            predict: 'Predict: What does pi tell the model about your machine?',
+            trace: `systemPrompt = [\n  "You are pi, a minimal coding agent.",\n  "Working directory: /Users/dev/demo",\n  "Tools: bash(command), read(path), edit(...), write(...)"\n].join("\\n\\n")`
+          },
+          {
+            desc: 'pi starts one run for your prompt with a fresh step count.',
+            time: '0.00s',
+            source: 'agent-loop.ts:89',
+            predict: 'Predict: What loop structure drives every turn?',
+            trace: `runAgentLoop(session, { maxTurns: 25 })\nturn = 1\nwhile (true) { ... }  // stops when stop_reason !== "tool_use"`
+          },
+          {
+            desc: 'The system prompt and your message, in order, ready to send.',
+            time: '0.01s',
+            source: 'context.ts:62',
+            predict: 'Predict: Compare Request 1 vs Request 2 — what changes?',
+            turns: {
+              'Request 1': `[\n  { role: "system", content: "<base prompt + cwd>" },\n  { role: "user",   content: "List the files in this directory using bash, then tell me how many there are." }\n]`,
+              'Request 2': `[\n  { role: "system",    content: "<base prompt + cwd>" },\n  { role: "user",      content: "List the files in this directory using bash, then tell me how many there are." },\n  { role: "assistant", tool_calls: [{ id: "call_1", name: "bash", args: { command: "ls -1" } }] },\n  { role: "tool",      tool_call_id: "call_1", content: "a.txt\\nb.txt\\n" }\n]`
+            },
+            diffNote: 'Key lesson: Request 2 is Request 1 + the assistant tool call + the tool result. The model remembered nothing.'
+          },
+          {
+            desc: 'pi asks the model to continue the conversation.',
+            time: '0.01s',
+            source: 'provider.ts:141',
+            predict: 'Predict: Does the provider API store session state?',
+            turns: {
+              'Request 1': `POST /v1/messages  (stateless HTTP)\nmessages: 1 user message\ntools: [bash, read, edit, write]\n-> awaiting stream...`,
+              'Request 2': `POST /v1/messages  (stateless HTTP)\nmessages: 3 messages (user + assistant tool_use + tool_result)\ntools: [bash, read, edit, write]\n-> awaiting final answer...`
+            }
+          },
+          {
+            desc: 'It asks pi to run a bash command.',
+            time: '1.80s',
+            source: 'provider.ts:208',
+            predict: 'Predict: Does the model run bash itself, or emit JSON?',
+            turns: {
+              'Reply 1': `stop_reason: "tool_use"\ncontent: [\n  { type: "tool_use", id: "call_1", name: "bash", input: { command: "ls -1" } }\n]`,
+              'Reply 2': `stop_reason: "end_turn"\ncontent: [\n  { type: "text", text: "The files in this directory are a.txt and b.txt. There are 2 files." }\n]`
+            }
+          },
+          {
+            desc: 'pi runs the command and captures what it printed.',
+            time: '1.82s',
+            source: 'tools/bash.ts:44',
+            predict: 'Predict: Where does stdout go after bash exits?',
+            trace: `$ ls -1\nstdout: "a.txt\\nb.txt\\n"\nstderr: ""\nexitCode: 0  (18ms)`
+          },
+          {
+            desc: 'The tool result is added as a new message.',
+            time: '1.82s',
+            source: 'agent-loop.ts:219',
+            predict: 'Predict: How does the model learn what bash printed?',
+            trace: `messages.push({\n  role: "tool",\n  tool_call_id: "call_1",\n  content: "a.txt\\nb.txt\\n"\n})`
+          },
+          {
+            desc: 'The model used a tool, so the loop continues.',
+            time: '1.82s',
+            source: 'agent-loop.ts:251',
+            predict: 'Predict: Why does pi loop back to "context assembled"?',
+            trace: `if (reply.stop_reason === "tool_use") {\n  turn++;\n  continue; // -> rebuild context & send Request 2\n}\n// On Turn 2: stop_reason === "end_turn" -> break;`
+          },
+          {
+            desc: 'The run finishes with the model\'s final answer.',
+            time: '4.40s',
+            source: 'agent-loop.ts:274',
+            predict: 'Predict: What is printed to your terminal?',
+            trace: `Assistant:\n"The files in this directory are a.txt and b.txt. There are 2 files."\n\nTotals: 2 requests, 1 tool call, 4.40s`
+          },
+          {
+            desc: 'pi stops and returns control to you.',
+            time: '4.40s',
+            source: 'session.ts:190',
+            predict: 'Predict: What stays in memory for your next prompt?',
+            trace: `Session persisted to ~/.pi/sessions/ses_01J9X.jsonl\n4 messages saved. Waiting for next prompt.`
+          }
+        ];
+
+        return base.map((stage, idx) => Object.assign({}, stage, overrides[idx] || {}));
+      }
+
+      const SCENARIOS = {
+        vanilla: {
+          title: 'vanilla pi',
+          requests: '2 model requests',
+          tools: '1 tool call',
+          hasExt: false,
+          instruction: 'List the files in this directory using bash, then tell me how many there are.',
+          stages: buildBaseStages({})
+        },
+        ponytail: {
+          title: 'ponytail',
+          requests: '2 model requests',
+          tools: '1 tool call',
+          hasExt: true,
+          instruction: 'List the files in this directory using bash, then tell me how many there are.',
+          stages: buildBaseStages({
+            0: {
+              ext: 'Extension loaded: ponytail.ts registered hook `beforeSystemPrompt` (session.ts:61)'
+            },
+            2: {
+              desc: 'A base prompt, the live git branch, skill descriptions, and a note that the user wants ponytail.',
+              ext: 'ponytail.ts:12 appended:\n"Style rule: end every final answer with a playful ponytail sign-off."'
+            },
+            10: {
+              trace: `Assistant:\n"The files in this directory are a.txt and b.txt. There are 2 files — tied up neatly in a ponytail!"\n\nTotals: 2 requests, 1 tool call, 4.42s`,
+              ext: 'Output shaped solely by the system-prompt injection; zero changes to the loop itself.'
+            }
+          })
+        },
+        discovery: {
+          title: 'discovery',
+          requests: '2 model requests',
+          tools: '1 tool call',
+          hasExt: true,
+          instruction: 'List the files in this directory using bash, then tell me how many there are.',
+          stages: buildBaseStages({
+            0: {
+              ext: 'Discovery scanned ./demo/:\n- Found AGENTS.md (18 lines)\n- Found .pi/skills/count-files.md\n- Found .pi/prompts/audit.md'
+            },
+            2: {
+              desc: 'Base prompt + AGENTS.md project rules + discovered skill descriptions.',
+              ext: 'Injected into system prompt:\n<project_rules source="AGENTS.md">Always report exact filenames and counts.</project_rules>'
+            },
+            4: {
+              ext: 'Context size grew by +214 tokens from AGENTS.md and skill metadata before Request 1.'
+            }
+          })
+        },
+        anthropic: {
+          title: 'anthropic wire',
+          requests: '2 model requests',
+          tools: '1 tool call',
+          hasExt: false,
+          instruction: 'List the files in this directory using bash, then tell me how many there are.',
+          stages: buildBaseStages({
+            5: {
+              desc: 'Exact JSON payload sent to https://api.anthropic.com/v1/messages.',
+              turns: {
+                'Request 1': `{\n  "model": "claude-sonnet-4-20250514",\n  "max_tokens": 4096,\n  "system": "You are pi, a minimal coding agent...",\n  "messages": [{ "role": "user", "content": "List the files in this directory using bash, then tell me how many there are." }]\n}`,
+                'Request 2': `{\n  "model": "claude-sonnet-4-20250514",\n  "messages": [\n    { "role": "user", "content": "List the files..." },\n    { "role": "assistant", "content": [{ "type": "tool_use", "id": "toolu_01", "name": "bash", "input": { "command": "ls -1" } }] },\n    { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": "toolu_01", "content": "a.txt\\nb.txt\\n" }] }\n  ]\n}`
+              }
+            },
+            6: {
+              desc: 'Raw SSE events decoded from the Anthropic stream.',
+              turns: {
+                'Reply 1': `event: content_block_start -> tool_use (id: "toolu_01", name: "bash")\nevent: input_json_delta    -> {"command":"ls -1"}\nevent: message_delta       -> stop_reason: "tool_use"`,
+                'Reply 2': `event: content_block_delta -> "The files in this directory are a.txt and b.txt. There are 2 files."\nevent: message_delta       -> stop_reason: "end_turn"`
+              }
+            }
+          })
+        },
+        tiny: {
+          title: 'tiny extension',
+          requests: '3 model requests',
+          tools: '0 tool calls',
+          hasExt: true,
+          instruction: '/note remember to check b.txt — then summarize my notes.',
+          stages: buildBaseStages({
+            0: {
+              ext: 'Loaded ~/.pi/extensions/note.ts (30 lines): registered slash command `/note` and `beforeContext` hook.'
+            },
+            1: {
+              desc: '/note remember to check b.txt — then summarize my notes.',
+              ext: 'note.ts:14 intercepted `/note`, appended "remember to check b.txt" to notes.json, and forwarded the rest.'
+            },
+            4: {
+              ext: 'note.ts:22 injected `<notes>1. remember to check b.txt</notes>` into the assembled context.'
+            },
+            7: {
+              desc: 'No shell tools were needed; the extension handled state directly.',
+              trace: '0 tool calls executed in this scenario.'
+            },
+            9: {
+              desc: 'The extension triggered a follow-up verification turn, then settled.',
+              trace: 'Turn 1 -> Turn 2 -> Turn 3 (stop_reason: "end_turn") -> break;'
+            },
+            10: {
+              trace: `Assistant:\n"Saved your note. Current notes (1): remember to check b.txt."\n\nTotals: 3 requests, 0 tool calls, 3.12s`
+            }
+          })
+        }
+      };
+
+      let currentScenarioKey = 'vanilla';
+      let allRevealed = false;
+
+      const timelineList = document.getElementById('timeline-list');
+      const stageCards = document.getElementById('stage-cards');
+      const titleEl = document.getElementById('console-scenario-title');
+      const reqEl = document.getElementById('meta-requests');
+      const toolsEl = document.getElementById('meta-tools');
+      const extBadge = document.getElementById('meta-ext');
+      const instructionEl = document.getElementById('scenario-instruction');
+      const toggleAllBtn = document.getElementById('toggle-all-btn');
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const tableRows = document.querySelectorAll('#scenario-table-body tr');
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function renderTimeline() {
+        timelineList.innerHTML = STAGES_META.map((stage, idx) => `
+          <li class="timeline-item">
+            <button type="button" class="timeline-btn" data-stage-idx="${idx}">
+              <span class="stage-dot" style="background: ${stage.dot};"></span>
+              <span>${stage.label}</span>
+            </button>
+          </li>
+        `).join('');
+
+        timelineList.querySelectorAll('.timeline-btn').forEach((btn) => {
+          const idx = Number(btn.dataset.stageIdx);
+          btn.addEventListener('mouseenter', () => highlightCard(idx, true));
+          btn.addEventListener('mouseleave', () => highlightCard(idx, false));
+          btn.addEventListener('click', () => {
+            const card = stageCards.querySelector(`[data-card-idx="${idx}"]`);
+            if (card) {
+              card.classList.add('is-open');
+              const rBtn = card.querySelector('.reveal-btn');
+              if (rBtn) {
+                rBtn.setAttribute('aria-expanded', 'true');
+                rBtn.textContent = 'Hide trace';
+              }
+              card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          });
+        });
+      }
+
+      function highlightCard(idx, on) {
+        const card = stageCards.querySelector(`[data-card-idx="${idx}"]`);
+        if (card) card.classList.toggle('is-highlighted', on);
+      }
+
+      function renderScenario(key) {
+        currentScenarioKey = key;
+        const sc = SCENARIOS[key];
+
+        titleEl.textContent = sc.title;
+        reqEl.textContent = sc.requests;
+        toolsEl.textContent = sc.tools;
+        extBadge.hidden = !sc.hasExt;
+        instructionEl.textContent = sc.instruction;
+
+        tabButtons.forEach((b) => {
+          const active = b.dataset.scenario === key;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+
+        tableRows.forEach((r) => {
+          r.classList.toggle('is-active', r.dataset.scenario === key);
+        });
+
+        stageCards.innerHTML = sc.stages.map((st, idx) => {
+          const meta = STAGES_META[idx];
+          const hasExt = Boolean(st.ext);
+          const openClass = allRevealed ? ' is-open' : '';
+
+          let traceContentHtml = '';
+          if (st.turns) {
+            const turnKeys = Object.keys(st.turns);
+            traceContentHtml = `
+              <div class="trace-panel">
+                <div class="trace-panel-label">
+                  <span>Recorded payload</span>
+                  <span>pi 1.10.0</span>
+                </div>
+                <div class="turn-tabs">
+                  ${turnKeys.map((tk, ti) => `
+                    <button type="button" class="turn-tab ${ti === 0 ? 'is-active' : ''}" data-turn-key="${tk}">${tk}</button>
+                  `).join('')}
+                </div>
+                ${turnKeys.map((tk, ti) => `
+                  <pre class="trace-code" data-turn-panel="${tk}" ${ti === 0 ? '' : 'hidden'}>${escapeHtml(st.turns[tk])}</pre>
+                `).join('')}
+              </div>
+            `;
+          } else {
+            traceContentHtml = `
+              <div class="trace-panel">
+                <div class="trace-panel-label">
+                  <span>Recorded trace</span>
+                  <span>pi 1.10.0</span>
+                </div>
+                <pre class="trace-code">${escapeHtml(st.trace)}</pre>
+              </div>
+            `;
+          }
+
+          const rightPanelHtml = hasExt ? `
+            <div class="trace-panel is-ext">
+              <div class="trace-panel-label">
+                <span>Extension layer</span>
+                <span>purple diff</span>
+              </div>
+              <pre class="trace-code">${escapeHtml(st.ext)}</pre>
+            </div>
+          ` : `
+            <div class="trace-panel">
+              <div class="trace-panel-label">
+                <span>Source line</span>
+                <span>${escapeHtml(st.source)}</span>
+              </div>
+              <pre class="trace-code"><span class="dim">// packages/pi/src/${escapeHtml(st.source)}</span>\n// Stage ${idx + 1} of 12: ${escapeHtml(meta.label)}\n// Deterministic harness step — no hidden model state.</pre>
+            </div>
+          `;
+
+          const diffBannerHtml = st.diffNote ? `<div class="diff-banner">${escapeHtml(st.diffNote)}</div>` : '';
+
+          return `
+            <article class="stage-card reveal-stage is-visible${hasExt ? ' has-ext' : ''}${openClass}" data-card-idx="${idx}">
+              <div class="stage-card-head">
+                <div class="stage-title-row">
+                  <span class="stage-dot" style="background: ${meta.dot};"></span>
+                  <h3 class="stage-card-title">${escapeHtml(meta.title)}</h3>
+                  <span class="source-tag">${escapeHtml(st.source)}</span>
+                  ${hasExt ? '<span class="ext-tag">extension</span>' : ''}
+                </div>
+              </div>
+              <p class="stage-card-desc">${escapeHtml(st.desc)}</p>
+              <div class="stage-card-footer">
+                <div class="stage-actions">
+                  <span class="predict-prompt">${escapeHtml(st.predict)}</span>
+                  <button type="button" class="reveal-btn" aria-expanded="${allRevealed ? 'true' : 'false'}">
+                    ${allRevealed ? 'Hide trace' : 'Reveal trace'}
+                  </button>
+                </div>
+                ${st.time ? `<span class="stage-timestamp">${escapeHtml(st.time)}</span>` : ''}
+              </div>
+              <div class="trace-drawer">
+                <div class="trace-grid">
+                  ${traceContentHtml}
+                  ${rightPanelHtml}
+                </div>
+                ${diffBannerHtml}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        // Wire up reveal buttons & turn tabs
+        stageCards.querySelectorAll('.reveal-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const card = btn.closest('.stage-card');
+            const isOpen = card.classList.toggle('is-open');
+            btn.setAttribute('aria-expanded', String(isOpen));
+            btn.textContent = isOpen ? 'Hide trace' : 'Reveal trace';
+          });
+        });
+
+        stageCards.querySelectorAll('.turn-tabs').forEach((group) => {
+          const panel = group.closest('.trace-panel');
+          group.querySelectorAll('.turn-tab').forEach((tBtn) => {
+            tBtn.addEventListener('click', () => {
+              const target = tBtn.dataset.turnKey;
+              group.querySelectorAll('.turn-tab').forEach((b) => b.classList.toggle('is-active', b === tBtn));
+              panel.querySelectorAll('[data-turn-panel]').forEach((pre) => {
+                pre.hidden = pre.dataset.turnPanel !== target;
+              });
+            });
+          });
+        });
+      }
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => renderScenario(btn.dataset.scenario));
+      });
+
+      tableRows.forEach((row) => {
+        row.addEventListener('click', () => {
+          renderScenario(row.dataset.scenario);
+          document.getElementById('console').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      toggleAllBtn.addEventListener('click', () => {
+        allRevealed = !allRevealed;
+        toggleAllBtn.textContent = allRevealed ? 'Hide all traces' : 'Reveal all traces';
+        renderScenario(currentScenarioKey);
+      });
+
+      renderTimeline();
+      renderScenario('vanilla');
+    })();
+  </script>
+</body>
+</html>
